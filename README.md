@@ -204,6 +204,7 @@ See the [Usage Guide](docs/user-guide/usage.md#per-type-complexity-thresholds) f
 - **[User Guide](docs/user-guide/)**: Installation, usage, and examples
 - **[Complexity Metrics](docs/user-guide/complexity-metrics.md)**: Detailed metric explanations and examples
 - **[Output Formats](docs/user-guide/output-formats.md)**: Text, JSON, XML, Xcode diagnostics, and SARIF format specifications
+- **[CRAP Score](docs/user-guide/crap-score.md)**: Combine complexity with xccov or llvm-cov coverage per function
 - **[CI Integration](docs/user-guide/ci-integration.md)**: GitHub Action and Code Scanning setup
 - **[Development Guide](docs/development/DEVELOPMENT.md)**: Setup for contributors
 - **[Debug Website](debug-website/)**: Web-based interactive analyzer for the syntax-only metrics (setup, API, and scope)
