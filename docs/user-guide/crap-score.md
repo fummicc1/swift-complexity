@@ -10,12 +10,12 @@ CRAP = complexity² × (1 − coverage)³ + complexity
 
 `complexity` is cyclomatic complexity and `coverage` is the function's line
 coverage from 0 to 1. A fully covered function scores its complexity. An
-untested function with complexity 5 scores 30, the threshold the metric was
-published with.
+untested function with complexity 5 scores 30, which is the threshold from
+the original definition of the metric.
 
-swift-complexity does not read coverage reports. This page joins its JSON
-output with the coverage your tests already produce, using a script from this
-repository:
+swift-complexity does not read coverage reports. This page shows how to join
+its JSON output with the coverage report your tests already produce. A script
+in this repository does the join:
 [`Examples/CRAPReport/crap-report.swift`](../../Examples/CRAPReport/crap-report.swift).
 
 ## Requirements
@@ -48,9 +48,10 @@ swift-complexity MyApp --recursive --format json > complexity.json
 swift crap-report.swift complexity.json --xccov xccov.json
 ```
 
-Run both tools on the same checkout. The coverage report stores absolute
-paths, and the script resolves the paths in `complexity.json` against the
-current directory to find the same files.
+Run the tests and swift-complexity on the same checkout, and run the script
+from the directory where you ran swift-complexity. The coverage report stores
+absolute paths, and the script resolves the paths in `complexity.json`
+against the current directory to find the same files.
 
 ## Output
 
@@ -73,7 +74,7 @@ Pass `--threshold 30` to exit with code 1 when any score is above 30.
 
 ## How functions are matched
 
-The script matches by line range, not by name or by start line.
+The script matches functions by line range.
 
 - **xccov** reports the line of a function's opening brace. For a signature
   that spans several lines, that is not the line of the `func` or `init`
@@ -86,7 +87,7 @@ The script matches by line range, not by name or by start line.
 On this repository's own sources and on the sample package, both methods
 matched every function that has a coverage record (225 functions), and the
 two formats gave the same line coverage for each of them. Matching on the
-start line alone found 183 of the 225.
+start line alone matched 183 of the 225.
 
 Two details make the formats agree:
 
@@ -98,22 +99,21 @@ Two details make the formats agree:
 ## Functions that are not scored
 
 A function without a coverage record is left out of the table and counted in
-the last line. This happens when the function is not compiled in the build
+the summary line below it. This happens when the function is not compiled in the build
 that ran the tests: code inside an inactive `#if` branch, or a file that
 belongs to a target or trait the test build did not include. swift-complexity
-analyzes syntax only, so it reports such functions; scoring them as 0%
+analyzes syntax only, so it reports such functions. Scoring them as 0%
 covered would put uncompiled code at the top of the table.
 
-A nested function is reported and scored on its own. Its lines also count
-toward the coverage of the function around it, because that is how both
-coverage formats count them, while its complexity does not count toward the
-outer function.
+A nested function is reported and scored on its own. The coverage of the
+outer function includes the nested function's lines, as in xccov's report.
+The complexity of the outer function does not include the nested function's.
 
 ## Differences from SwiftLint's complexity
 
 A common way to get per-function complexity for a CRAP score is SwiftLint's
 `cyclomatic_complexity` rule with the threshold lowered. On the sample
-package, swift-complexity scores 22 declarations at 2 or more. SwiftLint
+package, swift-complexity scored 22 declarations at 2 or more. SwiftLint
 0.63.2 with `warning: 0` reported 6 of them:
 
 - Every declaration SwiftLint reported was a `func`. Computed properties,
