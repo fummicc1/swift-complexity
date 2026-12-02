@@ -8,7 +8,7 @@ Human-readable table format for terminal display.
 
 ### Example Output
 
-```
+```text
 File: Sources/Calculator.swift
 +------------------+----------+----------+
 | Function/Method  | Cyclo.   | Cogn.    |
@@ -151,6 +151,7 @@ swift run swift-complexity Sources --format json > complexity-report.json
 ### Integration Examples
 
 **JavaScript/Node.js**:
+
 ```javascript
 const fs = require('fs');
 const report = JSON.parse(fs.readFileSync('complexity-report.json'));
@@ -162,6 +163,7 @@ report.files.forEach(file => {
 ```
 
 **Python**:
+
 ```python
 import json
 
@@ -240,6 +242,7 @@ swift run swift-complexity Sources --format xml > complexity-report.xml
 ### Integration Examples
 
 **XSLT Transformation**:
+
 ```xsl
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">

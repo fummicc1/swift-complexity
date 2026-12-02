@@ -18,13 +18,13 @@ The website exists to check swift-complexity's analysis results quickly in a bro
 covers only the analyses that can be computed from source text alone; the CLI stays
 the reference implementation.
 
-**Supported**
+### Supported
 
 - Cyclomatic and cognitive complexity per function, using the same calculators as the CLI
 - `// swift-complexity:disable` inline suppression, reported as `suppressedMetrics` in the API response
 - Every CLI output format via the API's `format` parameter, plus `threshold` filtering
 
-**Not supported, by design**
+### Not supported, by design
 
 - **LCOM4 and type coupling**: both read the index store that only `swift build` of a
   whole project produces. A pasted snippet has no index, so these stay CLI-only.
@@ -39,6 +39,7 @@ or an index belongs to the CLI.
 ## 🏗️ Architecture
 
 ### Frontend (Next.js)
+
 - **Framework**: Next.js 15 with App Router
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
@@ -47,6 +48,7 @@ or an index belongs to the CLI.
 - **Deployment**: Cloudflare Workers
 
 ### Backend (Vapor)
+
 - **Framework**: Vapor 4
 - **Language**: Swift 6.2
 - **Core Library**: SwiftComplexityCore, pinned to a release commit in `backend/app/Package.swift`
@@ -185,9 +187,11 @@ LOG_LEVEL=info
 ## 📡 API Endpoints
 
 ### POST /api/v1/analyze
+
 Analyzes Swift code and returns complexity metrics.
 
 **Request:**
+
 ```json
 {
   "code": "func example() { ... }",
@@ -198,6 +202,7 @@ Analyzes Swift code and returns complexity metrics.
 ```
 
 **Response (without format):**
+
 ```json
 {
   "filePath": "example.swift",
@@ -219,6 +224,7 @@ Analyzes Swift code and returns complexity metrics.
 ```
 
 **Response (with format):**
+
 ```json
 {
   "formatted": "... formatted output string ..."
@@ -226,18 +232,23 @@ Analyzes Swift code and returns complexity metrics.
 ```
 
 ### POST /api/v1/batch-analyze
+
 Analyzes multiple Swift files.
 
 ### GET /health
+
 Health check endpoint.
 
 ## 🎨 UI Components
 
 ### CodeEditor
+
 Monaco Editor component with Swift language support.
 
 ### ComplexityResults
+
 Displays analysis results with:
+
 - Summary statistics
 - Function-by-function breakdown
 - Color-coded complexity scores (green/yellow/red)

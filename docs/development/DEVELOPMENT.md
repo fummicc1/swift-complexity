@@ -36,11 +36,13 @@ This project uses `swift-format` for consistent code style via lefthook.
 #### Setup lefthook
 
 Install lefthook:
+
 ```bash
 brew install lefthook
 ```
 
 Install and configure hooks:
+
 ```bash
 lefthook install
 ```

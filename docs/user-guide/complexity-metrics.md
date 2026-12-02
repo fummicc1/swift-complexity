@@ -10,36 +10,42 @@ Cyclomatic complexity measures the number of linearly independent paths through 
 
 The cyclomatic complexity is calculated as the number of decision points plus 1:
 
-**Base complexity: 1 (entry point)**
+The base complexity is 1, for the entry point.
 
 ### Decision Points
 
 The following Swift language constructs contribute to cyclomatic complexity:
 
 #### Conditional Statements
+
 - `if` statements: +1 for each condition (`if let a, b` has two conditions: +2)
 - `guard` statements: +1 for each condition
 - `else if` clauses: +1 for each condition
 - Ternary operators (`? :`): +1
 
 #### Loop Statements
+
 - `while` loops: +1 for each condition
 - `for` loops: +1, plus +1 for a `where` clause
 - `repeat-while` loops: +1
 
 #### Switch Statements
+
 - Each `case` label: +1 (a label with several patterns, such as `case 1, 2:`, counts once)
 - The `switch` itself and `default`: not counted
 
 #### Logical Operators
+
 - `&&` (logical AND): +1 for each occurrence
 - `||` (logical OR): +1 for each occurrence
 - `??` (nil-coalescing): +1 for each occurrence
 
 #### Exception Handling
+
 - `catch` blocks: +1 for each `catch`
 
 #### Conditional Compilation
+
 - `#if` / `#elseif` / `#else`: only one clause is compiled, so only the most complex clause counts
 
 ### Example
@@ -72,6 +78,7 @@ Cognitive complexity measures how difficult the code is for humans to understand
 ### Calculation Method
 
 Cognitive complexity is calculated by assigning points for:
+
 1. Control flow structures
 2. Nesting increments
 3. Logical operator sequences
@@ -79,6 +86,7 @@ Cognitive complexity is calculated by assigning points for:
 ### Scoring Rules
 
 #### Basic Control Structures (+1 each)
+
 - `if`, `else if`, `else`
 - `switch` (once for the whole statement; `case` labels add nothing)
 - `for`, `while`, `repeat-while`
@@ -87,7 +95,9 @@ Cognitive complexity is calculated by assigning points for:
 - Ternary operators (`? :`)
 
 #### Nesting Increment
+
 For each level of nesting inside the following structures:
+
 - `if`, `else if`, `else`
 - `switch`
 - `for`, `while`, `repeat-while`
@@ -96,9 +106,11 @@ For each level of nesting inside the following structures:
 The nesting increment is added to the base score of nested `if`, `switch`, loop, `catch` and ternary structures. `else if` and `else` never receive it, and `guard` adds +1 without a nesting increment.
 
 #### Conditional Compilation
+
 - `#if` / `#elseif` / `#else`: only the most complex clause counts; the directive adds no nesting
 
 #### Logical Operator Sequences
+
 - First `&&` or `||` in a sequence: +0
 - Each additional `&&` or `||` in the same sequence: +1
 
@@ -148,12 +160,14 @@ func validateUser(name: String, age: Int, email: String) -> Bool {
 ## Interpretation Guidelines
 
 ### Cyclomatic Complexity Thresholds
+
 - **1-10**: Simple, easy to test
 - **11-20**: Moderate complexity, acceptable
 - **21-50**: Complex, should be simplified
 - **50+**: Very complex, refactor immediately
 
 ### Cognitive Complexity Thresholds
+
 - **1-5**: Very readable
 - **6-10**: Readable
 - **11-15**: Moderate difficulty
@@ -165,19 +179,23 @@ func validateUser(name: String, age: Int, email: String) -> Bool {
 ### Swift-Specific Considerations
 
 #### Optional Chaining and Nil-Coalescing
+
 Optional chaining (`?.`) is not counted as it doesn't add control flow complexity.
 
 Nil-coalescing (`a ?? b`) is a branch, so it adds +1 to cyclomatic complexity. Following SonarSource's specification, it adds nothing to cognitive complexity.
 
 #### Pattern Matching
+
 Complex pattern matching in `switch` statements may have higher cognitive complexity due to nesting.
 
 #### Closures and Nested Declarations
+
 Closures count toward the function that contains them.
 
 Nested functions, methods of local types, and local computed properties are reported as functions of their own, so their bodies are not added to the enclosing function.
 
 #### Error Handling
+
 - `try?` and `try!`: Not counted
 - `do-catch` blocks: Counted normally
 - `throws` functions: Not counted (complexity is in the caller)

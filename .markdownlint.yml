@@ -22,7 +22,18 @@ MD040:
     - json
     - yaml
     - console
+    - text
+    - xml
+    - xsl
+    - toml
+    - javascript
+    - python
+    - makefile
   language_only: false
 
 # Ignore specific patterns
 extends: null
+
+MD010:
+  ignore_code_languages:
+    - makefile  # Makefile recipes must be indented with tabs
