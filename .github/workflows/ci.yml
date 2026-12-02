@@ -352,6 +352,25 @@ jobs:
           name: complexity-report
           path: complexity-report.json
 
+      - name: Check the CRAP report example
+        working-directory: Examples/CRAPReport/Sample
+        run: |
+          cli="$(swift build --configuration release --package-path "$GITHUB_WORKSPACE" --show-bin-path)/SwiftComplexityCLI"
+          "$cli" Sources --recursive --format json > "$RUNNER_TEMP/complexity.json"
+
+          swift test --enable-code-coverage
+          swift ../crap-report.swift "$RUNNER_TEMP/complexity.json" \
+            --llvm-cov "$(swift test --show-codecov-path)" > "$RUNNER_TEMP/crap-llvm-cov.md"
+
+          xcodebuild test -scheme Sample -destination 'platform=macOS' -enableCodeCoverage YES \
+            -resultBundlePath "$RUNNER_TEMP/Sample.xcresult" -derivedDataPath "$RUNNER_TEMP/SampleDerivedData" -quiet
+          xcrun xccov view --report --json "$RUNNER_TEMP/Sample.xcresult" > "$RUNNER_TEMP/xccov.json"
+          swift ../crap-report.swift "$RUNNER_TEMP/complexity.json" \
+            --xccov "$RUNNER_TEMP/xccov.json" > "$RUNNER_TEMP/crap-xccov.md"
+
+          cat "$RUNNER_TEMP/crap-xccov.md"
+          diff "$RUNNER_TEMP/crap-llvm-cov.md" "$RUNNER_TEMP/crap-xccov.md"
+
       - name: Comment complexity results on PR
         # A fork PR's GITHUB_TOKEN is read-only, so the comment POST returns 403 and fails this required check.
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
