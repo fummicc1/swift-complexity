@@ -26,6 +26,7 @@ Use the `analyze_complexity` and `analyze_code_string` MCP tools from the swift-
 ## Example usage
 
 Analyze a directory recursively with a threshold:
+
 ```json
 {
   "paths": ["Sources/"],
