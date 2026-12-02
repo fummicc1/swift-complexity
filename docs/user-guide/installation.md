@@ -57,14 +57,17 @@ Or if using release build:
 
 ### Common Issues
 
-**Swift version compatibility**
+#### Swift version compatibility
+
 - Ensure you're using Swift 6.1 or later
 - Check with: `swift --version`
 
-**Build failures**
+#### Build failures
+
 - Clean build directory: `rm -rf .build`
 - Rebuild: `swift build`
 
-**Permission issues**
+#### Permission issues
+
 - Ensure you have read access to analyzed files
 - Check file permissions with: `ls -la`

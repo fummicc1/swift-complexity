@@ -4,7 +4,7 @@ This directory contains the backend infrastructure for the Swift Complexity API,
 
 ## Architecture
 
-```
+```text
 backend/
 ├── app/              # Swift/Vapor application (Container)
 │   ├── Sources/      # Swift source code
@@ -26,11 +26,13 @@ The backend application is built with Swift and Vapor framework, running inside 
 **Directory**: `app/`
 
 **Key Files**:
+
 - `Package.swift`: Swift package dependencies and target configuration
 - `Dockerfile`: Container image definition
 - `Sources/App/`: Main application code
 
 **Development**:
+
 ```bash
 cd app
 swift build
@@ -45,11 +47,13 @@ The Worker acts as a proxy that forwards requests to the Container, handling COR
 **Directory**: `worker/`
 
 **Key Files**:
+
 - `wrangler.toml`: Cloudflare Worker configuration
 - `src/index.ts`: Main Worker entry point
 - `src/container.ts`: Container configuration
 
 **Development**:
+
 ```bash
 cd worker
 npm install
@@ -78,6 +82,7 @@ npm run deploy:prod
 ### Container Settings
 
 Edit `worker/wrangler.toml` to configure:
+
 - Container resources (CPU, memory)
 - Max instances
 - Health check settings
@@ -86,11 +91,13 @@ Edit `worker/wrangler.toml` to configure:
 ### Environment Variables
 
 **Default (Local Development)**:
+
 - `PORT`: Container port (default: 8080)
 - `LOG_LEVEL`: Logging level (default: debug)
 - `ENVIRONMENT`: Environment name (default: develop)
 
 **Production**:
+
 - `PORT`: Container port (default: 8080)
 - `LOG_LEVEL`: Logging level (default: info)
 - `ENVIRONMENT`: Environment name (default: production)
@@ -98,12 +105,14 @@ Edit `worker/wrangler.toml` to configure:
 ## Local Development
 
 1. **Start the Container (Swift/Vapor app)**:
+
    ```bash
    cd app
    swift run
    ```
 
 2. **Start the Worker**:
+
    ```bash
    cd worker
    npm run dev
@@ -114,12 +123,14 @@ Edit `worker/wrangler.toml` to configure:
 The Worker proxies all requests to the Container. Available endpoints depend on the Vapor application implementation.
 
 Example:
+
 - `GET /health` - Health check endpoint
 - `POST /api/analyze` - Analyze Swift code complexity
 
 ## CORS Configuration
 
 The Worker automatically adds CORS headers to all responses:
+
 - `Access-Control-Allow-Origin: *`
 - `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS`
 - `Access-Control-Allow-Headers: Origin, Content-Type, Accept, Authorization`
