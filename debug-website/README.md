@@ -5,11 +5,10 @@ Web-based debugging interface for [swift-complexity](https://github.com/fummicc1
 ## 🎯 Features
 
 - **Interactive Code Editor**: Monaco Editor with Swift syntax highlighting
-- **Real-time Analysis**: Instant complexity calculation for Swift code
+- **On-demand Analysis**: Sends the code to the API and shows the result
 - **Multiple Metrics**: Both cyclomatic and cognitive complexity
 - **Visual Results**: Color-coded complexity scores and summary statistics
 - **Multiple Output Formats**: Text, JSON, XML, Xcode, and SARIF via the API
-- **Responsive Design**: Works on desktop and mobile devices
 
 ## 🧭 Scope
 
@@ -20,7 +19,7 @@ the reference implementation.
 
 ### Supported
 
-- Cyclomatic and cognitive complexity per function, using the same calculators as the CLI
+- Cyclomatic and cognitive complexity per function, computed by `SwiftComplexityCore` at the commit pinned in `backend/app/Package.swift`. The pin is currently the 1.4.0 release, so results differ from a newer CLI wherever counting rules changed (1.6.0 and 1.7.0 both changed them; see the [changelog](../CHANGELOG.md))
 - `// swift-complexity:disable` inline suppression, reported as `suppressedMetrics` in the API response
 - Every CLI output format via the API's `format` parameter, plus `threshold` filtering
 
@@ -101,13 +100,13 @@ cp .env.example .env.local
 # Edit .env.local to point to your backend
 
 # Run development server (Next.js)
-npm run dev
+npx next dev
 
 # Or run with Wrangler for local Workers environment
 npx wrangler dev
 ```
 
-The frontend will be available at `http://localhost:3000` (npm run dev) or `http://localhost:8788` (wrangler dev).
+The frontend will be available at `http://localhost:3000` (next dev) or `http://localhost:8788` (wrangler dev).
 
 ### Testing
 
@@ -196,7 +195,7 @@ Analyzes Swift code and returns complexity metrics.
 {
   "code": "func example() { ... }",
   "fileName": "example.swift",
-  "format": "json",  // Optional: "text" | "json" | "xml" | "xcode"
+  "format": "json",  // Optional: "text" | "json" | "xml" | "xcode" | "sarif"
   "threshold": 10    // Optional: filter functions by complexity
 }
 ```
@@ -235,6 +234,10 @@ Analyzes Swift code and returns complexity metrics.
 
 Analyzes multiple Swift files.
 
+### POST /api/v1/format
+
+Returns an analysis in one of the output formats.
+
 ### GET /health
 
 Health check endpoint.
@@ -255,7 +258,7 @@ Displays analysis results with:
 
 ## 🐳 Docker
 
-The backend includes a multi-stage Dockerfile optimized for Cloudflare Containers:
+The backend has a multi-stage Dockerfile for Cloudflare Containers:
 
 1. **Build stage**: Compiles Swift code with release optimizations
 2. **Run stage**: Minimal Ubuntu image with only runtime dependencies
@@ -268,7 +271,7 @@ The backend includes a multi-stage Dockerfile optimized for Cloudflare Container
 - Frontend uses React 19 with Next.js App Router
 - OpenNext adapter (`@opennextjs/cloudflare`) enables Next.js on Cloudflare Workers
 - Image optimization is disabled for Workers compatibility
-- CORS configured to allow requests from `swift-complexity.fummicc1.dev`
+- The Worker adds `Access-Control-Allow-Origin: *` to every response, so the API accepts requests from any origin
 - All API responses are JSON-encoded
 - Static assets are served via Workers Assets binding
 

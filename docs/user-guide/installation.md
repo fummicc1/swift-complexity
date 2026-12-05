@@ -1,73 +1,67 @@
 # Installation Guide
 
-## Prerequisites
-
-- Swift 6.1 or later
-- macOS 14 or later
-
-## Installation Methods
-
-### Option 1: Build from Source
+## Homebrew
 
 ```bash
-git clone <repository-url>
+brew install fummicc1/tap/swift-complexity
+```
+
+The formula installs a prebuilt binary named `swift-complexity`, for macOS
+(arm64, x86_64) and Linux (x86_64, arm64). It includes the index-backed metrics
+(`--lcom4`, `--coupling`).
+
+## Release Binaries
+
+Each [GitHub release](https://github.com/fummicc1/swift-complexity/releases)
+has a tarball per platform and a Swift Artifact Bundle. The binary inside
+the tarballs is named `SwiftComplexityCLI`.
+
+## Build from Source
+
+Prerequisites:
+
+- Swift 6.2 or later
+- macOS 14 or later, or Linux
+
+```bash
+git clone https://github.com/fummicc1/swift-complexity
 cd swift-complexity
 swift build --configuration release --traits IndexStore
 ```
 
-The executable will be available at `.build/release/swift-complexity`.
+The executable is written to `.build/release/SwiftComplexityCLI`.
 
 `--traits IndexStore` enables the index-backed metrics (`--lcom4`, `--coupling`).
 It is off by default so the package builds on platforms where its
 `indexstore-db` dependency cannot; a build without it still provides every
 syntax-based metric and prints a rebuild hint if an index-backed flag is used.
-Homebrew and GitHub Releases binaries always include it.
-
-### Option 2: Development Installation
-
-For development or contributing:
-
-```bash
-git clone <repository-url>
-cd swift-complexity
-swift build --traits IndexStore
-```
-
-Run with:
-
-```bash
-swift run swift-complexity [options]
-```
+On Linux the trait build needs extra include flags, shown in the
+[README](../../README.md#index-backed-metrics-lcom4-and-coupling-optional).
 
 ## Verification
 
-Verify installation:
-
 ```bash
-swift run swift-complexity --version
+swift-complexity --version
 ```
 
-Or if using release build:
+From a source build:
 
 ```bash
-.build/release/swift-complexity --version
+.build/release/SwiftComplexityCLI --version
 ```
 
 ## Troubleshooting
 
-### Common Issues
+### Swift version
 
-#### Swift version compatibility
+The package declares `swift-tools-version: 6.2`. Check yours with
+`swift --version`.
 
-- Ensure you're using Swift 6.1 or later
-- Check with: `swift --version`
+### Build failures
 
-#### Build failures
+Remove the build directory and build again:
 
-- Clean build directory: `rm -rf .build`
-- Rebuild: `swift build`
-
-#### Permission issues
-
-- Ensure you have read access to analyzed files
-- Check file permissions with: `ls -la`
+```bash
+rm -rf .build
+swift build
+```

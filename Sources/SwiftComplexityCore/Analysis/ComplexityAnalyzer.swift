@@ -38,7 +38,7 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
         self.functionDetector = FunctionDetector(viewMode: .sourceAccurate)
         self.nominalTypeDetector = NominalTypeDetector(viewMode: .sourceAccurate)
 
-        // LCOM4: High-accuracy (90-95%) semantic analysis with IndexStore-DB integration
+        // LCOM4: semantic analysis through IndexStoreDB
         if let indexStorePath = indexStorePath {
             #if IndexStore
                 let store = try IndexStoreService.open(

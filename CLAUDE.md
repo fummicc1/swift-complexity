@@ -12,8 +12,8 @@ swift-complexity is a CLI tool that analyzes Swift code complexity using SwiftSy
 
 - `swift build` - Build with default traits (syntax-based metrics only; this is what Swift Package Index and consumers run)
 - `swift build --traits IndexStore` - Build with LCOM4 / coupling (pulls in indexstore-db; release binaries use this)
-- `swift run swift-complexity` - Run the CLI tool  
-- `swift run swift-complexity -- --help` - Show CLI help (note the `--` separator)
+- `swift run SwiftComplexityCLI` - Run the CLI tool  
+- `swift run SwiftComplexityCLI -- --help` - Show CLI help (note the `--` separator)
 
 ### Testing
 

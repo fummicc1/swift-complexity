@@ -2,15 +2,15 @@
 
 ## Prerequisites
 
-- Swift 6.1+
-- macOS 14+
+- Swift 6.2+
+- macOS 14+ or Linux
 
 ## Development Setup
 
 ### 1. Clone and Build
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/fummicc1/swift-complexity
 cd swift-complexity
 swift build
 ```
@@ -71,8 +71,8 @@ swift test --traits IndexStore   # adds the LCOM4 / coupling suites
 swift build
 
 # Run with arguments
-swift run SwiftComplexity --help
-swift run SwiftComplexity Sources/SwiftComplexity --verbose
+swift run SwiftComplexityCLI --help
+swift run SwiftComplexityCLI Sources --verbose
 ```
 
 ## Code Style
@@ -87,7 +87,7 @@ swift run SwiftComplexity Sources/SwiftComplexity --verbose
 1. Install lefthook: `lefthook install`
 2. Code changes are automatically formatted before commit via lefthook
 3. Ensure all tests pass before pushing
-4. Follow conventional commit messages
+4. Write commit messages in English and explain why the change is needed
 
 ## Tools Configuration
 

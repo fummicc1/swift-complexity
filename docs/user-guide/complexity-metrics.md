@@ -8,9 +8,8 @@ Cyclomatic complexity measures the number of linearly independent paths through 
 
 ### Calculation Method
 
-The cyclomatic complexity is calculated as the number of decision points plus 1:
-
-The base complexity is 1, for the entry point.
+The cyclomatic complexity is the number of decision points plus 1. The 1 is the
+base complexity, for the entry point.
 
 ### Decision Points
 
@@ -96,14 +95,16 @@ Cognitive complexity is calculated by assigning points for:
 
 #### Nesting Increment
 
-For each level of nesting inside the following structures:
+The body of each of these structures is one nesting level deeper:
 
-- `if`, `else if`, `else`
+- `if` and `else if`
 - `switch`
 - `for`, `while`, `repeat-while`
 - `catch`
 
-The nesting increment is added to the base score of nested `if`, `switch`, loop, `catch` and ternary structures. `else if` and `else` never receive it, and `guard` adds +1 without a nesting increment.
+The nesting level is added to the base score of nested `if`, `switch`, loop, `catch` and ternary structures. `else if` and `else` never receive it, and `guard` adds +1 without a nesting increment.
+
+The block of a plain `else` and the body of a closure are not a deeper level: a structure inside them is scored at the level of the surrounding code.
 
 #### Conditional Compilation
 
@@ -113,6 +114,8 @@ The nesting increment is added to the base score of nested `if`, `switch`, loop,
 
 - First `&&` or `||` in a sequence: +0
 - Each additional `&&` or `||` in the same sequence: +1
+- Any other binary operator between them (`>`, `==`, `+`, ...) starts a new sequence
+- Operators in the condition of an `if` or `else if` are not counted
 
 ### Nesting Examples
 
@@ -124,29 +127,54 @@ func processData(items: [String]) {
         }
         
         if item.count > 10 {  // +1 (base) + 1 (nesting) = +2
-            for char in item {  // +1 (base) + 1 (nesting) = +2
-                if char.isNumber {  // +1 (base) + 2 (nesting) = +3
+            for char in item {  // +1 (base) + 2 (nesting) = +3
+                if char.isNumber {  // +1 (base) + 3 (nesting) = +4
                     // Process number
                 }
             }
         }
     }
 }
-// Total cognitive complexity: 10
+// Total cognitive complexity: 12
 ```
 
-### Logical Operators Example
+### Logical Operators Examples
 
 ```swift
+func isEligible(isMember: Bool, hasCoupon: Bool, isStaff: Bool) -> Bool {
+    return isMember && hasCoupon && isStaff  // +0 (first &&) + 1 (second &&)
+}
+// Total cognitive complexity: 1
+
+func isInRange(x: Int, y: Int, z: Int) -> Bool {
+    return x > 1 && y > 2 && z > 3  // each `>` starts a new sequence: +0
+}
+// Total cognitive complexity: 0
+
 func validateUser(name: String, age: Int, email: String) -> Bool {
-    // First condition in sequence doesn't add to cognitive complexity
-    if !name.isEmpty && age >= 18 && email.contains("@") {  // +1 (if) + 0 (first &&) + 1 (second &&) + 1 (third &&) = +3
+    if !name.isEmpty && age >= 18 && email.contains("@") {  // +1 (if); the condition's operators are not counted
         return true
     }
     return false
 }
-// Total cognitive complexity: 3
+// Total cognitive complexity: 1
 ```
+
+### Differences from SonarSource's Definition
+
+swift-complexity takes its scoring structure from the SonarSource white paper,
+but it scores the following cases differently (measured with 1.7.0):
+
+- The white paper adds +1 for each sequence of like logical operators. Here the
+  first operator of a sequence is free and each further one adds +1, so
+  `a && b` scores 0.
+- A comparison or arithmetic operator between two logical operators starts a
+  new sequence, so `x > 1 && y > 2 && z > 3` scores 0.
+- Logical operators in the condition of an `if` or `else if` are not counted.
+- The white paper nests the block of an `else` and the body of a closure one
+  level deeper. Here they stay at the level of the surrounding code.
+
+Scores are therefore not comparable with SonarQube's for the same code.
 
 ## Comparison
 
@@ -158,6 +186,12 @@ func validateUser(name: String, age: Int, email: String) -> Bool {
 | **Best for** | Test case planning | Code review |
 
 ## Interpretation Guidelines
+
+These bands are rules of thumb for reading the numbers, not part of either
+metric's definition. The cyclomatic bands are the commonly cited ones that
+start from McCabe's limit of 10. The cognitive bands have no published source;
+they are this project's own suggestion. Pick a threshold from your own code
+base rather than from these tables.
 
 ### Cyclomatic Complexity Thresholds
 
@@ -184,10 +218,6 @@ Optional chaining (`?.`) is not counted as it doesn't add control flow complexit
 
 Nil-coalescing (`a ?? b`) is a branch, so it adds +1 to cyclomatic complexity. Following SonarSource's specification, it adds nothing to cognitive complexity.
 
-#### Pattern Matching
-
-Complex pattern matching in `switch` statements may have higher cognitive complexity due to nesting.
-
 #### Closures and Nested Declarations
 
 Closures count toward the function that contains them.
@@ -197,14 +227,14 @@ Nested functions, methods of local types, and local computed properties are repo
 #### Error Handling
 
 - `try?` and `try!`: Not counted
-- `do-catch` blocks: Counted normally
-- `throws` functions: Not counted (complexity is in the caller)
+- `do-catch` blocks: each `catch` is counted; `do` is not
+- `throws` and calls marked `try`: Not counted
 
 ### Limitations
 
-1. **Cross-function complexity**: Metrics are calculated per function/method only
-2. **Semantic complexity**: Does not consider algorithmic complexity
-3. **Context ignorance**: Cannot distinguish between different types of complexity
+1. **Per function only**: A function that is simple by itself but calls many others scores low. Calls are not followed
+2. **Syntax only**: Both metrics count control-flow syntax. They say nothing about algorithmic cost, naming, or how hard the domain logic is
+3. **Stored property initializers**: A closure that initializes a stored property (including `lazy var`) is not reported ([#68](https://github.com/fummicc1/swift-complexity/issues/68))
 
 ## References
 

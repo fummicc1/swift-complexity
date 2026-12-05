@@ -54,7 +54,7 @@ Related to #(issue number)
 ```bash
 # Commands used to test this change
 swift test
-swift run swift-complexity Sources --threshold 15
+swift run SwiftComplexityCLI Sources --threshold 15
 ```
 
 ## Complexity Analysis
@@ -69,10 +69,10 @@ Run swift-complexity on your changes:
 
 ```bash
 # Analyze changed files for complexity
-swift run swift-complexity [changed-files] --threshold 15 --format text
+swift run SwiftComplexityCLI [changed-files] --threshold 15 --format text
 
 # For comprehensive analysis
-swift run swift-complexity Sources --threshold 15 --recursive --format json
+swift run SwiftComplexityCLI Sources --threshold 15 --recursive --format json
 ```
 
 **Results**: (paste results here or indicate no high-complexity functions added)
