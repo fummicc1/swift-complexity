@@ -25,7 +25,7 @@ Coupling analysis reads the index store your build produces:
 
 ```bash
 swift build
-swift run swift-complexity Sources --coupling \
+swift-complexity Sources --coupling \
   --index-store-path .build/debug/index/store --recursive
 ```
 
@@ -37,7 +37,7 @@ index-backed analyses share one index database, so combining
 
 When a complexity threshold is set alongside `--coupling`, the text output
 ends with a hotspot ranking — complexity violations ordered by their
-enclosing type's fan-in, so the most dangerous code surfaces first:
+enclosing type's fan-in, so violations in widely used types come first:
 
 ```console
 Hotspots (complexity violations x fan-in):
@@ -46,8 +46,8 @@ Hotspots (complexity violations x fan-in):
 | 1  | format(_:options:)   | OutputFormatter      | 3      | 12    | 18    |
 ```
 
-A complex function inside a high fan-in type is both hard to change and
-depended upon by everything — fix those first.
+A complex function inside a high fan-in type is hard to change and many
+types depend on it, which makes it a reasonable place to start.
 
 ## Thresholds and Gating
 
@@ -73,8 +73,9 @@ what the hotspot ranking evaluates.
 
 ### Reference values
 
-Measured on real codebases with this feature (no telemetry is ever
-collected — these are one-off local measurements):
+Measured once, locally, when the feature was added (August 2026, for 1.3.0).
+They have not been re-measured since, so current versions of these projects
+may give different figures. No telemetry is collected.
 
 | Codebase | Types | Median fan-out | Max fan-out | Attribution |
 | -------- | ----- | -------------- | ----------- | ----------- |
@@ -82,9 +83,9 @@ collected — these are one-off local measurements):
 | swift-complexity (self) | 77 | 1 | 30 (`OutputFormatter`) | 99% |
 | GeoHashSwift | 8 | 1 | 4 (`GeoHash`) | 100% |
 
-The shape is consistent: most types couple to one or two others (median 1),
-while a handful of hub types carry most of the coupling — those hubs are
-where the fan-out numbers earn their keep.
+In these three code bases most types couple to one or two others (median 1),
+and a few hub types carry most of the coupling. Three projects are too few to
+derive a threshold from; use them only to judge the order of magnitude.
 
 The stderr diagnostics line reports attribution quality for your run:
 

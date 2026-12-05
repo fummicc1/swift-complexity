@@ -1,23 +1,27 @@
 # Usage Guide
 
+The examples call the installed binary, `swift-complexity` (Homebrew installs
+it under that name). From a source checkout, replace `swift-complexity` with
+`swift run SwiftComplexityCLI`.
+
 ## Basic Usage
 
 ### Analyze a Single File
 
 ```bash
-swift run SwiftComplexity path/to/YourFile.swift
+swift-complexity path/to/YourFile.swift
 ```
 
 ### Analyze a Directory
 
 ```bash
-swift run SwiftComplexity path/to/directory
+swift-complexity path/to/directory
 ```
 
 ### Recursive Directory Analysis
 
 ```bash
-swift run SwiftComplexity path/to/directory --recursive
+swift-complexity path/to/directory --recursive
 ```
 
 ## Command Line Options
@@ -28,21 +32,31 @@ swift run SwiftComplexity path/to/directory --recursive
 
 ### Output Options
 
-- `--format <format>` - Output format: `text`, `json`, `xml` (default: `text`)
-- `--verbose` - Show detailed analysis information
+- `--format <format>` - Output format: `text`, `json`, `xml`, `xcode`, `sarif` (default: `text`). See [Output Formats](output-formats.md)
+- `--verbose` - Print the configuration and each file as it is analyzed
 
 ### Analysis Options
 
-- `--threshold <number>` - Set complexity threshold for warnings
+- `--threshold <number>` - Complexity threshold. Only functions that reach it are shown, and the exit code is 1 if any does
 - `--config <path>` - Path to a per-type threshold config file (YAML). Defaults to `.swift-complexity.yml` in the current directory if present
 - `--cyclomatic-only` - Report and gate on cyclomatic complexity only. The other metric is left out of the table and never counted against the threshold
 - `--cognitive-only` - Report and gate on cognitive complexity only. The other metric is left out of the table and never counted against the threshold
 - `--recursive` - Recursively analyze subdirectories
-- `--report-suppressions` - Print every function with a `// swift-complexity:disable` comment, and its current metric values, to stderr
+- `--report-suppressions` - Print every function or type with a `// swift-complexity:disable` comment, and its current metric values, to stderr
+
+### Index-Backed Options
+
+These need a binary built with the `IndexStore` trait (Homebrew and release
+binaries have it) and the index store that `swift build` produces.
+
+- `--lcom4` - Show LCOM4 class cohesion
+- `--coupling` - Show type coupling (fan-in, fan-out, instability). See [Type Coupling Metrics](coupling-metrics.md)
+- `--index-store-path <path>` - Index store to read, for example `.build/debug/index/store`. Required by `--lcom4` and `--coupling`
+- `--toolchain-path <path>` - Swift toolchain path. Required on Linux, optional on macOS
 
 ### Filtering Options
 
-- `--exclude <patterns>` - Exclude files matching glob patterns
+- `--exclude <pattern>` - Skip files whose path matches a regular expression. The pattern is not a glob: `*Test*.swift` matches nothing, so write `Test.*\.swift$` instead. Repeat the option for several patterns
 
 ## Examples
 
@@ -50,47 +64,47 @@ swift run SwiftComplexity path/to/directory --recursive
 
 ```bash
 # Analyze current directory
-swift run swift-complexity .
+swift-complexity .
 
 # Analyze specific file with verbose output
-swift run swift-complexity Sources/MyFile.swift --verbose
+swift-complexity Sources/MyFile.swift --verbose
 ```
 
 ### Output Formats
 
 ```bash
 # JSON output for tool integration
-swift run swift-complexity Sources --format json > complexity.json
+swift-complexity Sources --format json > complexity.json
 
 # XML output for reporting tools
-swift run swift-complexity Sources --format xml > complexity.xml
+swift-complexity Sources --format xml > complexity.xml
 ```
 
 ### Filtering and Thresholds
 
 ```bash
 # Set complexity threshold
-swift run swift-complexity Sources --threshold 10
+swift-complexity Sources --threshold 10
 
-# Exclude test files
-swift run swift-complexity Sources --exclude "*Test*.swift" "*Mock*.swift"
+# Exclude test and mock files (regular expressions, one --exclude each)
+swift-complexity Sources --recursive --exclude 'Tests?\.swift$' --exclude 'Mock'
 
-# Recursive analysis excluding build directory
-swift run swift-complexity . --recursive --exclude ".build/*"
+# Recursive analysis excluding the build directory
+swift-complexity . --recursive --exclude '/\.build/'
 ```
 
 ### Specific Metrics
 
 ```bash
 # Only cyclomatic complexity
-swift run swift-complexity Sources --cyclomatic-only
+swift-complexity Sources --cyclomatic-only
 
 # Only cognitive complexity
-swift run swift-complexity Sources --cognitive-only
+swift-complexity Sources --cognitive-only
 
 # Fail (exit code 1) only when cognitive complexity reaches 10; cyclomatic
 # complexity is ignored by the threshold, the Xcode diagnostics and SARIF
-swift run swift-complexity Sources --cognitive-only --threshold 10
+swift-complexity Sources --cognitive-only --threshold 10
 ```
 
 ## Per-Type Complexity Thresholds
@@ -134,10 +148,10 @@ functions are shown and the tool exits with code `1` if any function is flagged.
 
 ```bash
 # Auto-discovers .swift-complexity.yml in the current directory
-swift run swift-complexity Sources --recursive
+swift-complexity Sources --recursive
 
 # Or point at a specific config file
-swift run swift-complexity Sources --recursive --config config/complexity.yml
+swift-complexity Sources --recursive --config config/complexity.yml
 ```
 
 ## Suppressing Specific Violations
@@ -173,7 +187,7 @@ class LegacyOrderManager {
 
 - A bare `// swift-complexity:disable` suppresses every metric **of that
   declaration itself**: `cyclomatic` and `cognitive` on a function,
-  `lcom4` on a type. A bare disable above a type never cascades to its
+  `lcom4` and `coupling` on a type. A bare disable above a type never cascades to its
   member functions — suppress each function individually if needed.
 - Above a subscript or property whose accessors are written out (`get`/`set`,
   or `willSet`/`didSet` observers), the comment applies to each accessor. A
@@ -195,22 +209,21 @@ with its current metric values to stderr, so suppression comments stay visible
 instead of silently hiding violations:
 
 ```bash
-swift run swift-complexity Sources --recursive --threshold 10 --report-suppressions
+swift-complexity Sources --recursive --threshold 10 --report-suppressions
 ```
 
 ### Complex Examples
 
 ```bash
-# Comprehensive project analysis
-swift run swift-complexity Sources Tests \
+# Sources and tests as JSON, without generated code
+swift-complexity Sources Tests \
   --recursive \
   --format json \
   --threshold 15 \
-  --exclude "*Generated*" "*.pb.swift" \
-  --verbose
+  --exclude 'Generated' --exclude '\.pb\.swift$'
 
 # Quick complexity check for pull requests
-swift run swift-complexity $(git diff --name-only HEAD~1 | grep "\.swift$")
+swift-complexity $(git diff --name-only HEAD~1 | grep "\.swift$")
 ```
 
 ## Integration with Build Systems
@@ -232,7 +245,7 @@ fi
 ```yaml
 - name: Check Code Complexity
   run: |
-    swift run swift-complexity Sources Tests \
+    swift-complexity Sources Tests \
       --recursive \
       --format json \
       --threshold 15 > complexity-report.json
@@ -242,15 +255,25 @@ fi
 
 ```makefile
 complexity:
-	swift run swift-complexity Sources --recursive --threshold 10
+	swift-complexity Sources --recursive --threshold 10
 
 complexity-report:
-	swift run swift-complexity Sources --format json > complexity-report.json
+	swift-complexity Sources --format json > complexity-report.json
 ```
 
 ## Exit Codes
 
-- `0` - Success
-- `1` - Analysis completed with warnings (threshold exceeded)
-- `2` - Error in command line arguments
-- `3` - File access or parsing errors
+- `0` - The analysis ran and no gate failed
+- `1` - A function reached its complexity threshold, or a configured coupling
+  threshold was reached. The same code is returned when the run itself fails:
+  a path that does not exist, a config file that cannot be read, mutually
+  exclusive flags, or `--lcom4` / `--coupling` without their requirements.
+  A failed run prints a line starting with `Error:`, which tells the two apart
+- `64` - Invalid command-line arguments (an unknown option, a missing value)
+
+LCOM4 never changes the exit code. Every format shows the LCOM4 values, and
+the `xcode` and `sarif` formats flag an LCOM4 of 3 or more as a warning or
+error.
+
+A file with syntax errors does not fail the run: swift-syntax recovers, and the
+tool analyzes what it can parse.

@@ -1,8 +1,8 @@
 # CI Integration
 
-Set up a complexity gate for your Swift project in about 5 minutes using the
-official GitHub Action, with violations shown as inline pull request
-annotations via GitHub Code Scanning.
+Set up a complexity gate for your Swift project with the GitHub Action in
+this repository. Violations are shown as inline pull request annotations
+through GitHub Code Scanning.
 
 ## Quick Start (GitHub Actions)
 
@@ -38,9 +38,12 @@ jobs:
           sarif_file: ${{ steps.analysis.outputs.report-file }}
 ```
 
-That's it. Pull requests that introduce functions above the threshold now
-fail the check, and each violation appears as an inline annotation on the
-diff and in the repository's Security tab.
+The check now fails while any function in the analyzed paths reaches the
+threshold, whether or not the pull request touched it. Each violation appears
+in the repository's Security tab, and as an inline annotation when it is on the
+diff. To adopt the gate on existing code, start from a threshold your code
+already passes, or suppress the known functions with
+`// swift-complexity:disable`.
 
 > **Note**: The `v1` tag tracks the latest stable `v1.x` release. Pin an
 > exact tag (e.g. `fummicc1/swift-complexity@v1.2.0`) if you prefer fully
@@ -57,7 +60,7 @@ diff and in the repository's Security tab.
 | `output-file` | `swift-complexity.sarif` | File the report is written to |
 | `threshold` | `10` | Passed as `--threshold`; empty string omits it |
 | `config` | (none) | Path to a `.swift-complexity.yml` threshold config |
-| `fail-on-threshold` | `true` | Fail the step on exit code 1 (threshold exceeded) |
+| `fail-on-threshold` | `true` | Fail the step on exit code 1 (threshold reached, or a failed run) |
 | `extra-args` | (none) | Additional CLI arguments, e.g. `--exclude Tests` |
 | `github-token` | `${{ github.token }}` | Used to resolve `latest` via the GitHub API |
 
@@ -74,13 +77,16 @@ diff and in the repository's Security tab.
   exit-code behavior). The action defaults to `10` so this works out of the
   box; pass an empty `threshold` only when your thresholds come from a
   `.swift-complexity.yml` config.
-- **`fail-on-threshold: "false"` ignores exit code 1** (threshold exceeded)
-  so the workflow can continue — useful for report-only setups. Exit codes
-  other than 0 and 1 (real errors) always fail the step.
+- **`fail-on-threshold: "false"` ignores exit code 1** so the workflow can
+  continue, for report-only setups. The CLI also returns 1 when the run itself
+  fails (a path that does not exist, an unreadable config file), so this
+  setting hides those failures too, and with the default `"true"` they are
+  reported as "threshold exceeded". Check the step log when the report is
+  empty. Other non-zero exit codes always fail the step.
 - **`if: always()` on the upload step** ensures the SARIF report reaches
   Code Scanning even when the analysis step fails the build.
-- **Runner support**: macOS (arm64/x86_64) and Linux (x86_64). Linux arm64
-  runners are not supported because no binary is published for them.
+- **Runner support**: macOS (arm64, x86_64) and Linux (x86_64, arm64). Linux
+  arm64 binaries are published from 1.6.0.
 - **Index-backed analyses (`--lcom4`, `--coupling`) do not work through the
   action's zero-toolchain path**: they need the index store that only a
   build of your package produces, and the action runs on bare runners
@@ -118,5 +124,5 @@ jobs:
           sarif_file: swift-complexity.sarif
 ```
 
-The tool exits with code 1 when any function exceeds its threshold, which
+The tool exits with code 1 when any function reaches its threshold, which
 fails the job — the same gate the action provides.

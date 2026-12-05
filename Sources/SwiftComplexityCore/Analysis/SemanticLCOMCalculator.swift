@@ -91,7 +91,7 @@
 
     // MARK: - Semantic LCOM Calculator
 
-    /// LCOM4 calculation engine with IndexStore-DB integration (high accuracy: 90-95%)
+    /// LCOM4 calculation engine backed by IndexStoreDB.
     actor SemanticLCOMCalculator {
         private let indexStoreDB: IndexStoreDB
         private let indexStorePath: URL

@@ -1,7 +1,7 @@
 name: "Swift Complexity Analysis"
 # Marketplace requires the description to be 125 characters or fewer.
 description: >-
-  Analyze Swift code complexity (cyclomatic, cognitive, LCOM4), enforce
+  Analyze Swift code complexity (cyclomatic, cognitive), enforce
   thresholds in CI, and generate SARIF for Code Scanning
 author: "fummicc1"
 

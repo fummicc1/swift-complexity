@@ -5,22 +5,21 @@ A command-line tool to analyze Swift code complexity and quality metrics using s
 ## Features
 
 - **Multiple Complexity Metrics**: Supports cyclomatic complexity, cognitive complexity, LCOM4 cohesion, and type coupling analysis
-- **LCOM4 Class Cohesion**: High-precision class cohesion measurement using IndexStore-DB semantic analysis
+- **LCOM4 Class Cohesion**: Counts the connected components of a type's methods, resolving property accesses and method calls through the compiler's index (IndexStoreDB)
 - **Type Coupling Metrics**: Semantic fan-in / fan-out / instability per type, plus a hotspot ranking that orders complexity violations by their blast radius ([details](docs/user-guide/coupling-metrics.md))
 - **Web-based Debug Interface**: Interactive browser-based analyzer for the syntax-only metrics — cyclomatic, cognitive, and inline suppression ([Try it online](https://swift-complexity.fummicc1.dev)); index-backed metrics stay CLI-only
-- **Xcode Integration**: Seamless integration with Xcode via Build Tool Plugin for complexity feedback during build phase
-- **Xcode Diagnostics**: Display complexity warnings and errors directly in Xcode editor with accurate line numbers
+- **Xcode Integration**: A Build Tool Plugin runs the analysis on every build
+- **Xcode Diagnostics**: Complexity warnings and errors appear in the Xcode editor at each function's declaration
 - **Configurable Thresholds**: Set custom complexity thresholds via Xcode Build Settings or environment variables
 - **Per-Type Thresholds**: Assign different thresholds to types by name (prefix/suffix) via a `.swift-complexity.yml` config — e.g. stricter limits for `*Repository`, looser for `*UseCase`
 - **Inline Suppression**: Exempt a specific function or type from threshold checks with a `// swift-complexity:disable` comment, optionally scoped to `cyclomatic`, `cognitive`, `lcom4`, or `coupling`
-- **Exit Code Integration**: Returns exit code 1 when complexity thresholds are exceeded, perfect for CI/CD pipelines
+- **Exit Code Integration**: Exits with code 1 when a function reaches its complexity threshold, so a CI job can gate on it
 - **Multiple Output Formats**: Text, JSON, XML, Xcode diagnostics, and SARIF output for different use cases
 - **Flexible Analysis**: Single files, directories, or recursive directory analysis
-- **Swift Syntax Based**: Uses `swift-syntax` for accurate Swift code parsing
+- **Swift Syntax Based**: Parses source with `swift-syntax`, the Swift project's parser library
 - **Cross-Platform Support**: CLI works on macOS and Linux, library works on iOS 16+. Index-backed metrics (LCOM4, coupling) live behind the opt-in `IndexStore` SwiftPM trait, so the package itself builds wherever swift-syntax does; release binaries ship with the trait enabled.
 - **MCP Server**: Expose complexity analysis as tools for LLM agents (Claude Code, etc.) via Model Context Protocol
-- **Claude Plugin**: Ready-to-use Claude Code plugin with MCP server and analysis skill
-- **Extensible Architecture**: Designed to support additional quality metrics in the future
+- **Claude Plugin**: Claude Code plugin with the MCP server configuration and an analysis skill
 
 ## Quick Start
 
@@ -78,18 +77,20 @@ swift run SwiftComplexityCLI Sources --coupling --index-store-path .build/debug/
 
 ## CLI Integration
 
-The tool returns exit code 1 when any function exceeds the specified complexity threshold, making it ideal for:
-
-- **CI/CD Pipelines**: Fail builds when complexity thresholds are exceeded
-- **Git Hooks**: Prevent commits with overly complex code
-- **Code Quality Gates**: Enforce complexity standards across teams
+The tool exits with code 1 when the cyclomatic or cognitive complexity of any
+function reaches the threshold (`value >= threshold`), so a CI job or a Git
+hook can fail on it.
 
 ```bash
-# Example: Fail if any function has complexity > 15
+# Fail if any function has a complexity of 15 or more
 swift run SwiftComplexityCLI Sources --threshold 15 --recursive
-# Exit code 0: All functions below threshold
-# Exit code 1: One or more functions exceed threshold
+# Exit code 0: every function is below the threshold
+# Exit code 1: at least one function reached the threshold
 ```
+
+Exit code 1 is also what a failed run returns (a path that does not exist, an
+unreadable config file), so read the output before treating it as a threshold
+violation. See [Exit Codes](docs/user-guide/usage.md#exit-codes).
 
 ### GitHub Action
 
@@ -189,8 +190,8 @@ See the [Usage Guide](docs/user-guide/usage.md#per-type-complexity-thresholds) f
 
 - **LCOM4 (Lack of Cohesion of Methods)**: Measures class cohesion by analyzing method-property relationships
   - **Connected Components**: Counts independent groups of related methods
-  - **High Precision**: Semantic analysis powered by IndexStore-DB
-  - **Implicit self Detection**: Automatically detects both `self.property` and `property` accesses
+  - **Semantic Analysis**: Property accesses and method calls are resolved through IndexStoreDB, so both `self.property` and `property` are detected. A type that is missing from the index falls back to a syntax-only estimate
+  - **Reporting**: Every format shows the LCOM4 values. The `xcode` and `sarif` formats flag an LCOM4 of 3 or more as a warning or error. LCOM4 does not change the exit code
   - **Requirements**: Requires `swift build` to generate index data
 - **Type Coupling (fan-in / fan-out / instability)**: Measures how tangled types are with each other over the project's semantic reference graph
   - **Fan-out**: How many other project types a type depends on (fragility)
@@ -234,8 +235,8 @@ Unified package with multiple components:
 # Analyze with verbose output
 swift run SwiftComplexityCLI Sources --verbose --recursive
 
-# Exclude test files with pattern matching
-swift run SwiftComplexityCLI Sources --recursive --exclude "*Test*.swift"
+# Exclude files whose path matches a regular expression
+swift run SwiftComplexityCLI Sources --recursive --exclude 'Tests?\.swift$'
 
 # Report and gate on cognitive complexity only (cyclomatic never counts against the threshold)
 swift run SwiftComplexityCLI Sources --cognitive-only --threshold 5
@@ -297,15 +298,9 @@ mint install fummicc1/swift-complexity
 
 ## Claude Plugin
 
-A ready-to-use Claude Code plugin is available in `claude-plugin/`.
+A Claude Code plugin is available in `claude-plugin/`.
 
-**Prerequisite:** The plugin requires `SwiftComplexityMCP` binary in your PATH. Install via Mint first:
-
-```bash
-mint install fummicc1/swift-complexity SwiftComplexityMCP
-```
-
-Then load the plugin:
+**Prerequisite:** The plugin requires the `SwiftComplexityMCP` binary in your PATH. Install it with Homebrew or Mint as described in [MCP Server](#mcp-server), then load the plugin:
 
 ```bash
 # Load the plugin
@@ -330,10 +325,10 @@ import PackageDescription
 let package = Package(
     name: "YourProject",
     dependencies: [
-        // v1.4.0 — pin the release commit; a version requirement does not resolve (see below)
+        // v1.7.0 — pin the release commit; a version requirement does not resolve (see below)
         .package(
             url: "https://github.com/fummicc1/swift-complexity.git",
-            revision: "25f4446f7eb0cb530bebbaaecaef37418c28f8b6"
+            revision: "9d64bfcd48b0c59b0b1cb4197d84d8a78a67f5f7"
         )
     ],
     targets: [
@@ -383,9 +378,9 @@ details and limitations (coupling/LCOM4 gates run in CI only).
 
 ### Features
 
-- **Real-time feedback**: Complexity warnings appear directly in Xcode editor
-- **Accurate positioning**: Errors show at exact function locations
-- **Build integration**: Builds fail when thresholds are exceeded
+- **Feedback on every build**: Complexity warnings appear in the Xcode editor
+- **Positioned diagnostics**: Each one points at the function's declaration
+- **Build integration**: Builds fail when a function reaches its threshold
 - **Shared configuration**: The same `.swift-complexity.yml` drives CLI, CI, and Xcode
 
 ![Xcode Output](docs/imgs/xcode-output.png)
@@ -395,24 +390,23 @@ details and limitations (coupling/LCOM4 gates run in CI only).
 ### CLI Text Output
 
 ```text
-File: Sources/ComplexityAnalyzer.swift
-+------------------+----------+----------+
-| Function/Method  | Cyclo.   | Cogn.    |
-+------------------+----------+----------+
-| analyzeFunction  |    3     |    2     |
-| calculateTotal   |    5     |    7     |
-+------------------+----------+----------+
-
+File: /path/to/Sources/ComplexityAnalyzer.swift
+| Function/Method      | Cyclomatic | Cognitive  |
++----------------------+------------+------------+
+| analyzeFunction      | 3          | 2          |
+| calculateTotal       | 5          | 7          |
++----------------------+------------+------------+
 Total: 2 functions, Average Cyclomatic: 4.0, Average Cognitive: 4.5
 
 Class Cohesion (LCOM4):
-+--------------------+----------+----------+----------+----------+
-| Class/Struct       | LCOM4    | Methods  | Props    | Level    |
-+--------------------+----------+----------+----------+----------+
-| ComplexityAnalyzer |    1     |    5     |    3     | High     |
-| FileProcessor      |    2     |    8     |    4     | Moderate |
-+--------------------+----------+----------+----------+----------+
+| Class/Struct              | Type   | LCOM4 | Methods | Properties | Cohesion   |
++---------------------------+--------+-------+---------+------------+------------+
+| ComplexityAnalyzer        | actor  | 1     | 5       | 3          | high       |
+| FileProcessor             | struct | 2     | 8       | 4          | moderate   |
++---------------------------+--------+-------+---------+------------+------------+
 ```
+
+The values are illustrative. The cohesion table appears with `--lcom4`.
 
 ### Xcode Diagnostics Output
 
@@ -437,8 +431,10 @@ violations as inline pull request annotations:
     sarif_file: swift-complexity.sarif
 ```
 
-Violations are reported per metric (`cyclomatic_complexity`, `cognitive_complexity`,
-and `lcom4_cohesion`) with `warning` level, escalating to `error` at twice the threshold.
+Violations are reported per metric. `cyclomatic_complexity` and
+`cognitive_complexity` are a `warning` at the threshold or above and an `error`
+at twice the threshold or above. `lcom4_cohesion` is a `warning` at LCOM4 3 or
+above and an `error` at 5 or above.
 
 ## Requirements
 

@@ -9,32 +9,37 @@ Human-readable table format for terminal display.
 ### Example Output
 
 ```text
-File: Sources/Calculator.swift
-+------------------+----------+----------+
-| Function/Method  | Cyclo.   | Cogn.    |
-+------------------+----------+----------+
-| calculateTotal() |    5     |    7     |
-| validateInput()  |    3     |    4     |
-| processData()    |    8     |   12     |
-+------------------+----------+----------+
+File: /path/to/Sources/Calculator.swift
+| Function/Method      | Cyclomatic | Cognitive  |
++----------------------+------------+------------+
+| calculateTotal       | 5          | 7          |
+| validateInput        | 3          | 4          |
+| processData          | 8          | 12         |
++----------------------+------------+------------+
 Total: 3 functions, Average Cyclomatic: 5.3, Average Cognitive: 7.7
 
-File: Sources/Validator.swift
-+------------------+----------+----------+
-| Function/Method  | Cyclo.   | Cogn.    |
-+------------------+----------+----------+
-| validate()       |    2     |    3     |
-| sanitize()       |    4     |    5     |
-+------------------+----------+----------+
+File: /path/to/Sources/Validator.swift
+| Function/Method      | Cyclomatic | Cognitive  |
++----------------------+------------+------------+
+| validate             | 2          | 3          |
+| sanitize             | 4          | 5          |
++----------------------+------------+------------+
 Total: 2 functions, Average Cyclomatic: 3.0, Average Cognitive: 4.0
 ```
+
+The values in this document's examples are illustrative. File paths are printed
+as absolute paths in the text, JSON, XML and Xcode formats.
+
+With a threshold, the table lists only the functions that reach it and does not
+show the threshold or which metric reached it; the `xcode` and `sarif` formats
+do.
 
 ### Usage
 
 ```bash
-swift run swift-complexity Sources --format text
+swift-complexity Sources --format text
 # or simply (text is default)
-swift run swift-complexity Sources
+swift-complexity Sources
 ```
 
 ## JSON Format
@@ -61,7 +66,9 @@ Structured data format for tool integration and programmatic processing.
           "endLocation": {
             "line": "number",
             "column": "number"
-          }
+          },
+          "enclosingTypeName": "string, absent for free functions",
+          "suppressedMetrics": ["string, absent unless suppressed"]
         }
       ],
       "summary": {
@@ -84,10 +91,10 @@ Structured data format for tool integration and programmatic processing.
 {
   "files": [
     {
-      "filePath": "Sources/Calculator.swift",
+      "filePath": "/path/to/Sources/Calculator.swift",
       "functions": [
         {
-          "name": "calculateTotal()",
+          "name": "calculateTotal",
           "signature": "func calculateTotal(items: [Item]) -> Double",
           "cyclomaticComplexity": 5,
           "cognitiveComplexity": 7,
@@ -101,7 +108,7 @@ Structured data format for tool integration and programmatic processing.
           }
         },
         {
-          "name": "validateInput()",
+          "name": "validateInput",
           "signature": "func validateInput(_ input: String) -> Bool",
           "cyclomaticComplexity": 3,
           "cognitiveComplexity": 4,
@@ -145,7 +152,7 @@ backward compatible.
 ### Usage
 
 ```bash
-swift run swift-complexity Sources --format json > complexity-report.json
+swift-complexity Sources --format json > complexity-report.json
 ```
 
 ### Integration Examples
@@ -181,7 +188,7 @@ for file in report['files']:
 
 ## XML Format
 
-Structured XML format for integration with reporting tools and IDEs.
+Structured XML format for reporting tools.
 
 ### Schema
 
@@ -209,14 +216,14 @@ Structured XML format for integration with reporting tools and IDEs.
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <complexity-report>
-  <file path="Sources/Calculator.swift">
-    <function name="calculateTotal()" 
+  <file path="/path/to/Sources/Calculator.swift">
+    <function name="calculateTotal"
               signature="func calculateTotal(items: [Item]) -> Double"
               line="15" column="5" end-line="28" end-column="6">
       <cyclomatic-complexity>5</cyclomatic-complexity>
       <cognitive-complexity>7</cognitive-complexity>
     </function>
-    <function name="validateInput()"
+    <function name="validateInput"
               signature="func validateInput(_ input: String) -> Bool" 
               line="32" column="5" end-line="41" end-column="6">
       <cyclomatic-complexity>3</cyclomatic-complexity>
@@ -236,7 +243,7 @@ Structured XML format for integration with reporting tools and IDEs.
 ### Usage
 
 ```bash
-swift run swift-complexity Sources --format xml > complexity-report.xml
+swift-complexity Sources --format xml > complexity-report.xml
 ```
 
 ### Integration Examples
@@ -272,8 +279,10 @@ swift run swift-complexity Sources --format xml > complexity-report.xml
 ## Xcode Diagnostics Format
 
 Emits `file:line:column: severity: message` lines that Xcode picks up as inline
-warnings and errors. Functions above the threshold produce a `warning`, and
-functions above twice the threshold produce an `error`.
+warnings and errors. A function that reaches the threshold produces a
+`warning`, and one above twice the threshold produces an `error`. With
+`--lcom4`, a type with an LCOM4 of 3 or more produces a `warning`, and 5 or
+more an `error`.
 
 ### Example Output
 
@@ -285,7 +294,7 @@ functions above twice the threshold produce an `error`.
 ### Usage
 
 ```bash
-swift run swift-complexity Sources --format xcode --threshold 10
+swift-complexity Sources --format xcode --threshold 10
 ```
 
 ## SARIF Format
@@ -308,8 +317,10 @@ Coupling rules fire only when `--coupling` runs with coupling thresholds
 configured in `.swift-complexity.yml`; without them coupling stays
 report-only. See [Type Coupling Metrics](coupling-metrics.md).
 
-Violation detection uses the same `>=` semantics as the exit-code check, so a
-non-empty `results` array always coincides with exit code 1.
+Complexity and coupling violations use the same `>=` semantics as the exit-code
+check, so any `cyclomatic_complexity`, `cognitive_complexity`, `type_fan_out` or
+`type_fan_in` result coincides with exit code 1. `lcom4_cohesion` is the
+exception: it is reported here but never changes the exit code.
 
 > **Note**: A threshold is required (via `--threshold` or a config file) for
 > complexity results to be reported. Without one, the report is empty and a
@@ -359,7 +370,7 @@ tool from your repository root for GitHub-compatible URIs.
 ### Usage
 
 ```bash
-swift run swift-complexity Sources --format sarif --threshold 10 --recursive > swift-complexity.sarif
+swift-complexity Sources --format sarif --threshold 10 --recursive > swift-complexity.sarif
 ```
 
 ### GitHub Code Scanning Integration
@@ -387,6 +398,6 @@ the build via exit code 1.
 |--------|----------|----------|
 | **Text** | Terminal display, quick review | Developers, manual inspection |
 | **JSON** | Tool integration, scripts | CI/CD, analysis tools, dashboards |
-| **XML** | Enterprise reporting, XSLT | Report generation, IDE integration |
+| **XML** | Reporting tools, XSLT | Report generation |
 | **Xcode** | In-editor diagnostics | Xcode users, build tool plugins |
 | **SARIF** | Code scanning platforms | GitHub Code Scanning, PR annotations |

@@ -12,6 +12,20 @@ the section for the version being released into the GitHub release as
   coverage) from the JSON output and an xccov or llvm-cov report, with a
   script in `Examples/CRAPReport`. Requires the `endLocation` field from
   1.7.0.
+- Corrected statements in the README and guides that did not match the tool.
+  No behavior changed. The ones most likely to have misled you:
+  - `--exclude` takes a regular expression, not a glob. The documented
+    `--exclude "*Test*.swift"` excluded nothing.
+  - Exit codes are 0, 1 and 64. The documented codes 2 and 3 never existed, and
+    a failed run (missing path or config) also exits with 1.
+  - LCOM4 never changes the exit code. Low cohesion is flagged as a warning
+    or error in the `xcode` and `sarif` formats only.
+  - The cognitive complexity examples had wrong totals, and the guide now lists
+    where the scores differ from SonarSource's definition.
+  - The commands `swift run swift-complexity` and `swift run SwiftComplexity`
+    do not exist. From source it is `swift run SwiftComplexityCLI`.
+  - The GitHub Action fails on any function at or above the threshold in the
+    analyzed paths, not only on functions a pull request adds.
 
 ## 1.7.0
 

@@ -42,7 +42,7 @@ swift test
 
 ### Worker (Cloudflare Worker)
 
-The Worker acts as a proxy that forwards requests to the Container, handling CORS and providing a global edge network.
+The Worker is a proxy that forwards requests to the Container and adds CORS headers.
 
 **Directory**: `worker/`
 
@@ -63,18 +63,12 @@ npm run type-check   # TypeScript validation
 
 ## Deployment
 
-### Default Deployment
+Both scripts deploy to the production environment (`deploy:prod` is an alias
+of `deploy`, which runs `wrangler deploy --env production`):
 
 ```bash
 cd worker
 npm run deploy
-```
-
-### Production Environment
-
-```bash
-cd worker
-npm run deploy:prod
 ```
 
 ## Configuration
@@ -120,12 +114,10 @@ Edit `worker/wrangler.toml` to configure:
 
 ## API Endpoints
 
-The Worker proxies all requests to the Container. Available endpoints depend on the Vapor application implementation.
-
-Example:
+The Worker proxies all requests to the Container. The Vapor application defines the endpoints, for example:
 
 - `GET /health` - Health check endpoint
-- `POST /api/analyze` - Analyze Swift code complexity
+- `POST /api/v1/analyze` - Analyze Swift code complexity
 
 ## CORS Configuration
 
