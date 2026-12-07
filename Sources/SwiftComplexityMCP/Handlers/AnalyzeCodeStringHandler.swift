@@ -18,7 +18,8 @@ enum AnalyzeCodeStringHandler {
 
         do {
             let sourceFile = Parser.parse(source: code)
-            let analyzer = try ComplexityAnalyzer()
+            let analyzer = try ComplexityAnalyzer(
+                recordsContributions: ParamExtractor.bool("explain", from: arguments))
             let result = try await analyzer.analyze(sourceFile: sourceFile, filePath: fileName)
 
             let formatter = OutputFormatter()

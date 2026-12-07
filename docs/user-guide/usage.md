@@ -34,6 +34,7 @@ swift-complexity path/to/directory --recursive
 
 - `--format <format>` - Output format: `text`, `json`, `xml`, `xcode`, `sarif` (default: `text`). See [Output Formats](output-formats.md)
 - `--verbose` - Print the configuration and each file as it is analyzed
+- `--explain` - List the lines behind each complexity value. See [Explaining a Score](#explaining-a-score)
 
 ### Analysis Options
 
@@ -153,6 +154,55 @@ swift-complexity Sources --recursive
 # Or point at a specific config file
 swift-complexity Sources --recursive --config config/complexity.yml
 ```
+
+## Explaining a Score
+
+`--explain` lists the constructs that produced each value, with the line and
+column where each one starts. It works with the `text`, `json` and `xml`
+formats; `xcode` and `sarif` ignore it. The complexity values are the same
+with and without the option.
+
+```bash
+swift-complexity Sources/Data.swift --threshold 10 --explain
+```
+
+```text
+Contributions:
+processData (line 1)
+  cognitive 12, 7 from nesting (threshold 10 reached)
+    2:5      for     +1
+    3:9      if      +2 (nesting 1)
+    7:9      if      +2 (nesting 1)
+    8:13     for     +3 (nesting 2)
+    9:17     if      +4 (nesting 3)
+  cyclomatic 6, 1 is the base value
+    2:5      for     +1
+    3:9      if      +1
+    7:9      if      +1
+    8:13     for     +1
+    9:17     if      +1
+```
+
+The points under `cognitive` add up to the cognitive complexity. The points
+under `cyclomatic` add up to the cyclomatic complexity minus 1, the base value
+of every function. Moving lines 8 to 12 of this example into a function of
+their own takes 7 points off the cognitive complexity of `processData`: the
+two cognitive entries in that range are worth 3 and 4.
+
+Reading the list:
+
+- `(nesting N)` is the part of the points that comes from the nesting level.
+  Cyclomatic complexity has no nesting.
+- An `if` or `guard` with several conditions is one cyclomatic entry worth one
+  point per condition.
+- Cognitive complexity does not count the first `&&` or `||` of a sequence, so
+  that operator is not listed.
+- For `#if`, only the clause with the highest score is listed, because only
+  that clause is counted.
+- With `--cyclomatic-only` or `--cognitive-only`, the text output lists that
+  metric only. JSON and XML always carry both lists.
+- Columns count UTF-8 bytes. On a line with non-ASCII characters before the
+  construct, the column is larger than the one an editor shows.
 
 ## Suppressing Specific Violations
 

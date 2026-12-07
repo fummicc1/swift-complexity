@@ -5,67 +5,94 @@ import SwiftSyntax
 /// ternaries and `??` are only visible as `TernaryExprSyntax` /
 /// `InfixOperatorExprSyntax` after folding.
 class CyclomaticComplexityCalculator: FunctionBodyVisitor {
-    private var complexity: Int = 0
+    /// Every function starts from one path through it.
+    static let baseComplexity = 1
+
+    private var scored: [ScoredConstruct] = []
 
     func calculate(for codeBlock: CodeBlockSyntax?) -> Int {
-        guard let codeBlock = codeBlock else { return 1 }
+        Self.baseComplexity + score(codeBlock).totalPoints
+    }
 
-        complexity = 1  // Base complexity
+    /// The decision points in the body. Their points sum to the complexity
+    /// minus `baseComplexity`.
+    func score(_ codeBlock: CodeBlockSyntax?) -> [ScoredConstruct] {
+        guard let codeBlock = codeBlock else { return [] }
+
+        scored = []
         walk(codeBlock)
-        return complexity
+        defer { scored = [] }
+        return scored
+    }
+
+    private func add(_ points: Int, _ construct: ComplexityConstruct, at node: some SyntaxProtocol) {
+        scored.append(
+            ScoredConstruct(
+                construct: construct, points: points, nesting: nil,
+                position: node.positionAfterSkippingLeadingTrivia))
     }
 
     public override func visit(_ node: IfExprSyntax) -> SyntaxVisitorContinueKind {
-        complexity += node.conditions.count
+        let isElseIf = node.parent?.is(IfExprSyntax.self) ?? false
+        add(node.conditions.count, isElseIf ? .elseIf : .if, at: node.ifKeyword)
         return .visitChildren
     }
 
     public override func visit(_ node: GuardStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += node.conditions.count
+        add(node.conditions.count, .guard, at: node.guardKeyword)
         return .visitChildren
     }
 
     public override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += node.conditions.count
+        add(node.conditions.count, .while, at: node.whileKeyword)
         return .visitChildren
     }
 
     public override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += node.whereClause == nil ? 1 : 2
+        add(1, .for, at: node.forKeyword)
+        if let whereClause = node.whereClause {
+            add(1, .where, at: whereClause.whereKeyword)
+        }
         return .visitChildren
     }
 
     // Repeat-while loops
     public override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1
+        add(1, .repeat, at: node.repeatKeyword)
         return .visitChildren
     }
 
     // Switch cases
     public override func visit(_ node: SwitchCaseSyntax) -> SyntaxVisitorContinueKind {
-        if case .case = node.label {
-            complexity += 1
+        if case .case(let label) = node.label {
+            add(1, .case, at: label.caseKeyword)
         }
         return .visitChildren
     }
 
     // Catch clauses
     public override func visit(_ node: CatchClauseSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1
+        add(1, .catch, at: node.catchKeyword)
         return .visitChildren
     }
 
     // Ternary conditional operator
     public override func visit(_ node: TernaryExprSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1
+        add(1, .ternary, at: node.questionMark)
         return .visitChildren
     }
 
     public override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        let clauseComplexities = node.clauses.map { clause in
-            clause.elements.map { decisions(in: $0) } ?? 0
+        // Only one clause is compiled, so the most complex one stands for the directive.
+        let outer = scored
+        var best: [ScoredConstruct] = []
+        for clause in node.clauses {
+            guard let elements = clause.elements else { continue }
+            scored = []
+            walk(elements)
+            if scored.totalPoints > best.totalPoints { best = scored }
         }
-        complexity += clauseComplexities.max() ?? 0
+        scored = outer + best
         return .skipChildren
     }
 
@@ -73,8 +100,10 @@ class CyclomaticComplexityCalculator: FunctionBodyVisitor {
     public override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
         let operatorText = node.operator.description.trimmingCharacters(
             in: .whitespacesAndNewlines)
-        if operatorText == "&&" || operatorText == "||" {
-            complexity += 1
+        if let construct = ComplexityConstruct(rawValue: operatorText),
+            construct == .and || construct == .or
+        {
+            add(1, construct, at: node.operator)
         }
         return .visitChildren
     }
@@ -83,18 +112,9 @@ class CyclomaticComplexityCalculator: FunctionBodyVisitor {
     public override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
         let operatorText = node.operator.description.trimmingCharacters(
             in: .whitespacesAndNewlines)
-        if operatorText == "??" {
-            complexity += 1
+        if operatorText == ComplexityConstruct.nilCoalescing.rawValue {
+            add(1, .nilCoalescing, at: node.operator)
         }
         return .visitChildren
-    }
-
-    private func decisions(in node: some SyntaxProtocol) -> Int {
-        let saved = complexity
-        complexity = 0
-        walk(node)
-        let result = complexity
-        complexity = saved
-        return result
     }
 }

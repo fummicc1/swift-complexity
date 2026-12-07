@@ -12,6 +12,7 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
     private let functionDetector: FunctionDetector
     private let nominalTypeDetector: NominalTypeDetector
     private let enableLCOM4: Bool
+    private let recordsContributions: Bool
 
     #if IndexStore
         private let lcomCalculator: SemanticLCOMCalculator?
@@ -30,9 +31,13 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
     ///   - lcom4Enabled: Whether LCOM4 cohesion is computed when an index
     ///     store is available. Coupling-only runs pass false so cohesion
     ///     fields stay absent from their output.
+    ///   - recordsContributions: Whether each function carries the constructs
+    ///     behind its complexity values (`FunctionComplexity.contributions`).
     public init(
-        indexStorePath: URL? = nil, toolchainPath: URL? = nil, lcom4Enabled: Bool = true
+        indexStorePath: URL? = nil, toolchainPath: URL? = nil, lcom4Enabled: Bool = true,
+        recordsContributions: Bool = false
     ) throws {
+        self.recordsContributions = recordsContributions
         self.cyclomaticCalculator = CyclomaticComplexityCalculator(viewMode: .sourceAccurate)
         self.cognitiveCalculator = CognitiveComplexityCalculator(viewMode: .sourceAccurate)
         self.functionDetector = FunctionDetector(viewMode: .sourceAccurate)
@@ -63,23 +68,31 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
         -> ComplexityResult
     {
         // Existing function complexity calculation
-        let functions = functionDetector.detectFunctions(in: Self.foldingOperators(in: sourceFile))
+        let foldedFile = Self.foldingOperators(in: sourceFile)
+        let functions = functionDetector.detectFunctions(in: foldedFile)
+        let converter = contributionConverter(for: foldedFile)
         var functionComplexities: [FunctionComplexity] = []
 
         for function in functions {
-            let cyclomaticComplexity = cyclomaticCalculator.calculate(for: function.body)
-            let cognitiveComplexity = cognitiveCalculator.calculate(for: function.body)
+            let cyclomatic = cyclomaticCalculator.score(function.body)
+            let cognitive = cognitiveCalculator.score(function.body)
 
             let functionComplexity = FunctionComplexity(
                 name: function.name,
                 signature: function.signature,
-                cyclomaticComplexity: cyclomaticComplexity,
-                cognitiveComplexity: cognitiveComplexity,
+                cyclomaticComplexity: CyclomaticComplexityCalculator.baseComplexity
+                    + cyclomatic.totalPoints,
+                cognitiveComplexity: cognitive.totalPoints,
                 location: function.location,
                 endLocation: function.endLocation,
                 enclosingTypeName: function.enclosingTypeName,
                 suppressedMetrics: function.suppressedMetrics.isEmpty
-                    ? nil : function.suppressedMetrics
+                    ? nil : function.suppressedMetrics,
+                contributions: converter.map {
+                    ComplexityBreakdown(
+                        cyclomatic: cyclomatic.contributions(using: $0),
+                        cognitive: cognitive.contributions(using: $0))
+                }
             )
 
             functionComplexities.append(functionComplexity)
@@ -136,6 +149,13 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
     }
 
     // MARK: - Private Helpers
+
+    private func contributionConverter(for sourceFile: SourceFileSyntax)
+        -> SourceLocationConverter?
+    {
+        guard recordsContributions else { return nil }
+        return SourceLocationConverter(fileName: "", tree: sourceFile)
+    }
 
     static func foldingOperators(in sourceFile: SourceFileSyntax) -> SourceFileSyntax {
         let folded = OperatorTable.standardOperators.foldAll(sourceFile) { _ in }

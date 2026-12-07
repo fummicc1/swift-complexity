@@ -4,20 +4,35 @@ import SwiftSyntax
 /// Expects an operator-folded tree (see `ComplexityAnalyzer.foldingOperators(in:)`):
 /// ternaries are only visible as `TernaryExprSyntax` after folding.
 class CognitiveComplexityCalculator: FunctionBodyVisitor {
-    private var complexity: Int = 0
+    private var scored: [ScoredConstruct] = []
     private var nestingLevel: Int = 0
     private var logicalSequenceActive: Bool = false
     private var isInElseBody: Bool = false
 
     func calculate(for codeBlock: CodeBlockSyntax?) -> Int {
-        guard let codeBlock = codeBlock else { return 0 }
+        score(codeBlock).totalPoints
+    }
 
-        complexity = 0
+    /// The constructs that add to the body's complexity. Their points sum to it.
+    func score(_ codeBlock: CodeBlockSyntax?) -> [ScoredConstruct] {
+        guard let codeBlock = codeBlock else { return [] }
+
+        scored = []
         nestingLevel = 0
         logicalSequenceActive = false
         isInElseBody = false
         walk(codeBlock)
-        return complexity
+        defer { scored = [] }
+        return scored
+    }
+
+    private func add(
+        _ construct: ComplexityConstruct, at node: some SyntaxProtocol, nesting: Int = 0
+    ) {
+        scored.append(
+            ScoredConstruct(
+                construct: construct, points: 1 + nesting, nesting: nesting,
+                position: node.positionAfterSkippingLeadingTrivia))
     }
 
     // If statements - increment + nesting penalty
@@ -27,10 +42,10 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
         // If this is an 'else if', it's a continuation and only adds +1
         // Otherwise, add complexity with current nesting level
         if isInElseBody {
-            complexity += 1
+            add(.elseIf, at: node.ifKeyword)
             isInElseBody = false  // Reset flag after consuming it
         } else {
-            complexity += 1 + nestingLevel
+            add(.if, at: node.ifKeyword, nesting: nestingLevel)
         }
 
         // Increase nesting for the if-body
@@ -51,7 +66,7 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
                 isInElseBody = true
             } else {
                 // Standalone else adds +1 complexity without nesting penalty
-                complexity += 1
+                add(.else, at: node.elseKeyword.map(Syntax.init) ?? Syntax(elseBody))
             }
 
             walk(elseBody)
@@ -63,13 +78,13 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
     // Guard statements - increment only (no nesting penalty)
     // The guard condition itself doesn't create nesting
     public override func visit(_ node: GuardStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1
+        add(.guard, at: node.guardKeyword)
         return .visitChildren
     }
 
     // While loops - increment + nesting penalty
     public override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1 + nestingLevel
+        add(.while, at: node.whileKeyword, nesting: nestingLevel)
         nestingLevel += 1
 
         for child in node.children(viewMode: .sourceAccurate) {
@@ -82,7 +97,7 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
 
     // For loops - increment + nesting penalty
     public override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1 + nestingLevel
+        add(.for, at: node.forKeyword, nesting: nestingLevel)
         nestingLevel += 1
 
         for child in node.children(viewMode: .sourceAccurate) {
@@ -95,7 +110,7 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
 
     // Repeat-while loops - increment + nesting penalty
     public override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1 + nestingLevel
+        add(.repeat, at: node.repeatKeyword, nesting: nestingLevel)
         nestingLevel += 1
 
         for child in node.children(viewMode: .sourceAccurate) {
@@ -108,7 +123,7 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
 
     // Switch statement - single increment regardless of cases
     public override func visit(_ node: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1 + nestingLevel
+        add(.switch, at: node.switchKeyword, nesting: nestingLevel)
         nestingLevel += 1
 
         for child in node.children(viewMode: .sourceAccurate) {
@@ -121,7 +136,7 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
 
     // Catch clauses - increment + nesting penalty
     public override func visit(_ node: CatchClauseSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1 + nestingLevel
+        add(.catch, at: node.catchKeyword, nesting: nestingLevel)
         nestingLevel += 1
 
         for child in node.children(viewMode: .sourceAccurate) {
@@ -134,7 +149,7 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
 
     // Ternary conditional operator - increment + nesting penalty
     public override func visit(_ node: TernaryExprSyntax) -> SyntaxVisitorContinueKind {
-        complexity += 1 + nestingLevel
+        add(.ternary, at: node.questionMark, nesting: nestingLevel)
         return .visitChildren
     }
 
@@ -142,13 +157,15 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
     public override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
         let operatorText = node.operator.description.trimmingCharacters(
             in: .whitespacesAndNewlines)
-        if operatorText == "&&" || operatorText == "||" {
+        if let construct = ComplexityConstruct(rawValue: operatorText),
+            construct == .and || construct == .or
+        {
             if !logicalSequenceActive {
                 // First in sequence is free
                 logicalSequenceActive = true
             } else {
                 // Subsequent operators in sequence add complexity
-                complexity += 1
+                add(construct, at: node.operator)
             }
         } else {
             // Reset sequence for non-logical operators
@@ -171,21 +188,23 @@ class CognitiveComplexityCalculator: FunctionBodyVisitor {
     }
 
     public override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        let saved = (complexity, logicalSequenceActive, isInElseBody)
-        var maxClauseComplexity = 0
+        // Only one clause is compiled, so the most complex one stands for the directive.
+        let outer = scored
+        let saved = (logicalSequenceActive, isInElseBody)
+        var best: [ScoredConstruct] = []
 
         for clause in node.clauses {
             guard let elements = clause.elements else { continue }
-            complexity = 0
-            logicalSequenceActive = saved.1
-            isInElseBody = saved.2
+            scored = []
+            logicalSequenceActive = saved.0
+            isInElseBody = saved.1
             walk(elements)
-            maxClauseComplexity = max(maxClauseComplexity, complexity)
+            if scored.totalPoints > best.totalPoints { best = scored }
         }
 
-        complexity = saved.0 + maxClauseComplexity
-        logicalSequenceActive = saved.1
-        isInElseBody = saved.2
+        scored = outer + best
+        logicalSequenceActive = saved.0
+        isInElseBody = saved.1
         return .skipChildren
     }
 }

@@ -59,6 +59,13 @@ enum ToolDefinitions {
                     "default": .bool(false),
                     "description": .string("Report and gate on cognitive complexity only"),
                 ]),
+                "explain": .object([
+                    "type": .string("boolean"),
+                    "default": .bool(false),
+                    "description": .string(
+                        "Add a 'contributions' list to each function: the line, construct and points behind its cyclomatic and cognitive values"
+                    ),
+                ]),
                 "lcom4": .object([
                     "type": .string("boolean"),
                     "default": .bool(false),
@@ -94,6 +101,13 @@ enum ToolDefinitions {
                     "type": .string("string"),
                     "default": .string("<stdin>"),
                     "description": .string("Virtual file name for the analysis result"),
+                ]),
+                "explain": .object([
+                    "type": .string("boolean"),
+                    "default": .bool(false),
+                    "description": .string(
+                        "Add a 'contributions' list to each function: the line, construct and points behind its cyclomatic and cognitive values"
+                    ),
                 ]),
             ]),
         ])

@@ -67,6 +67,10 @@ public class OutputFormatter {
                 parts.append(complexitySection)
             }
 
+            if let breakdownSection = formatBreakdownSection(result: result, options: options) {
+                parts.append(breakdownSection)
+            }
+
             if let cohesionSection = formatCohesionSection(result: result, options: options) {
                 parts.append(cohesionSection)
             }
@@ -100,6 +104,67 @@ public class OutputFormatter {
         output += formatTableSeparator(options: options)
         output += formatSummary(summary: result.summary, options: options)
         return output
+    }
+
+    /// Lists, per function, the constructs behind each complexity value.
+    /// Present only when the analyzer recorded contributions.
+    private func formatBreakdownSection(
+        result: ComplexityResult,
+        options: OutputOptions
+    ) -> String? {
+        let blocks = result.functions.compactMap { function -> String? in
+            guard let breakdown = function.contributions else { return nil }
+            return formatBreakdown(breakdown, of: function, options: options)
+        }
+        guard !blocks.isEmpty else { return nil }
+        return "Contributions:\n" + blocks.joined(separator: "\n")
+    }
+
+    private func formatBreakdown(
+        _ breakdown: ComplexityBreakdown,
+        of function: FunctionComplexity,
+        options: OutputOptions
+    ) -> String {
+        let threshold =
+            options.thresholdConfiguration?.threshold(
+                forTypeName: function.enclosingTypeName, fallback: options.threshold)
+            ?? options.threshold
+        let reached =
+            threshold.map {
+                function.exceedingMetrics(threshold: $0, among: options.gatedMetrics)
+            } ?? []
+
+        var lines = ["\(function.name) (line \(function.location.line))"]
+        if options.gatedMetrics.contains(.cognitive) {
+            let nesting = breakdown.cognitive.reduce(0) { $0 + ($1.nesting ?? 0) }
+            lines.append(
+                "  cognitive \(function.cognitiveComplexity), \(nesting) from nesting"
+                    + thresholdNote(.cognitive, reached: reached, threshold: threshold))
+            lines += breakdown.cognitive.map(formatContribution)
+        }
+        if options.gatedMetrics.contains(.cyclomatic) {
+            lines.append(
+                "  cyclomatic \(function.cyclomaticComplexity), 1 is the base value"
+                    + thresholdNote(.cyclomatic, reached: reached, threshold: threshold))
+            lines += breakdown.cyclomatic.map(formatContribution)
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    private func thresholdNote(
+        _ metric: SuppressedMetric, reached: Set<SuppressedMetric>, threshold: Int?
+    ) -> String {
+        guard let threshold, reached.contains(metric) else { return "" }
+        return " (threshold \(threshold) reached)"
+    }
+
+    private func formatContribution(_ contribution: ComplexityContribution) -> String {
+        let position = "\(contribution.location.line):\(contribution.location.column)"
+            .padding(toLength: 8, withPad: " ", startingAt: 0)
+        let construct = contribution.construct.rawValue.padding(toLength: 7, withPad: " ", startingAt: 0)
+        let nesting =
+            (contribution.nesting ?? 0) > 0 ? " (nesting \(contribution.nesting ?? 0))" : ""
+        return "    \(position) \(construct) +\(contribution.points)\(nesting)"
     }
 
     /// Formats the cohesion table section
@@ -344,8 +409,31 @@ public class OutputFormatter {
             "      <cyclomatic-complexity>\(function.cyclomaticComplexity)</cyclomatic-complexity>\n"
         xml +=
             "      <cognitive-complexity>\(function.cognitiveComplexity)</cognitive-complexity>\n"
+        if let breakdown = function.contributions {
+            xml += "      <contributions>\n"
+            xml += xmlContributions(breakdown.cyclomatic, element: "cyclomatic")
+            xml += xmlContributions(breakdown.cognitive, element: "cognitive")
+            xml += "      </contributions>\n"
+        }
         xml += "    </function>\n"
         return xml
+    }
+
+    private func xmlContributions(_ contributions: [ComplexityContribution], element: String)
+        -> String
+    {
+        let entries = contributions.map { contribution in
+            var xml = "          <contribution "
+            xml += "construct=\"\(xmlEscape(contribution.construct.rawValue))\" "
+            xml += "line=\"\(contribution.location.line)\" "
+            xml += "column=\"\(contribution.location.column)\" "
+            xml += "points=\"\(contribution.points)\""
+            if let nesting = contribution.nesting {
+                xml += " nesting=\"\(nesting)\""
+            }
+            return xml + "/>\n"
+        }.joined()
+        return "        <\(element)>\n\(entries)        </\(element)>\n"
     }
 
     private func xmlFunctionSummary(_ summary: FileSummary) -> String {

@@ -109,6 +109,18 @@ struct AnalyzeCodeStringHandlerTests {
         #expect(text?.contains("greet") == true)
     }
 
+    @Test("explain adds contributions, and they are absent by default")
+    func explainAddsContributions() async {
+        let code = "func f(x: Int) { if x > 0 { print(x) } }"
+        let plain = await AnalyzeCodeStringHandler.handle(["code": .string(code)])
+        let explained = await AnalyzeCodeStringHandler.handle([
+            "code": .string(code), "explain": .bool(true),
+        ])
+
+        #expect(textContent(plain)?.contains("contributions") == false)
+        #expect(textContent(explained)?.contains("\"contributions\"") == true)
+    }
+
     @Test("Analyze with custom file name")
     func analyzeWithCustomFileName() async {
         let code = "func foo() { }"
@@ -478,5 +490,21 @@ struct AnalyzeComplexityMetricSelectionTests {
         #expect(textContent(cognitiveOnly)?.contains("label") == false)
         #expect(cyclomaticOnly.isError != true)
         #expect(textContent(cyclomaticOnly)?.contains("label") == true)
+    }
+
+    @Test("explain adds contributions to analyzed files, and they are absent by default")
+    func explainAddsContributions() async throws {
+        let swiftPath = try writeTemp("func f(x: Int) { if x > 0 { print(x) } }", ext: "swift")
+        defer { try? FileManager.default.removeItem(atPath: swiftPath) }
+
+        let plain = await AnalyzeComplexityHandler.handle(["paths": .array([.string(swiftPath)])])
+        let explained = await AnalyzeComplexityHandler.handle([
+            "paths": .array([.string(swiftPath)]), "explain": .bool(true),
+        ])
+
+        #expect(plain.isError != true)
+        #expect(textContent(plain)?.contains("contributions") == false)
+        #expect(explained.isError != true)
+        #expect(textContent(explained)?.contains("\"contributions\"") == true)
     }
 }
