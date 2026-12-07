@@ -1,13 +1,13 @@
 import Foundation
-
-#if canImport(FoundationXML)
-    import FoundationXML
-#endif
 import SwiftParser
 import SwiftSyntax
 import Testing
 
 @testable import SwiftComplexityCore
+
+#if canImport(FoundationXML)
+    import FoundationXML
+#endif
 
 private func analyze(_ source: String, recordsContributions: Bool = true) async throws
     -> ComplexityResult
@@ -336,7 +336,8 @@ struct ContributionIfConfigTests {
                 return a && b && c
             }
             """
-        let plain = try #require(try await analyze(source, recordsContributions: false).functions.first)
+        let plain = try #require(
+            try await analyze(source, recordsContributions: false).functions.first)
         let explained = try #require(try await analyze(source).functions.first)
         #expect(plain.cognitiveComplexity == 4)
         #expect(plain.cyclomaticComplexity == 5)
@@ -353,8 +354,7 @@ struct ContributionIfConfigTests {
 struct ContributionInvariantTests {
     @Test("In every fixture, cognitive points are 1 + nesting and entries are in source order")
     func pointsAndOrder() async throws {
-        let fixtures = try #require(
-            Bundle.module.urls(forResourcesWithExtension: "swift", subdirectory: "Fixtures"))
+        let fixtures = try fixtureSwiftFiles()
         #expect(!fixtures.isEmpty)
 
         for url in fixtures {

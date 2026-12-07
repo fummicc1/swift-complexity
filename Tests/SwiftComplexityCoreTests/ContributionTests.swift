@@ -15,9 +15,23 @@ private func analyze(_ source: String, recordsContributions: Bool = true) async 
         result.functions.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
 }
 
+/// `Bundle.urls(forResourcesWithExtension:subdirectory:)` returns `[NSURL]`
+/// on Linux, so the fixture directory is listed through `FileManager`.
+func fixtureSwiftFiles() throws -> [URL] {
+    let anyFixture = try #require(
+        Bundle.module.url(
+            forResource: "simple_function", withExtension: "swift", subdirectory: "Fixtures"))
+    return try FileManager.default.contentsOfDirectory(
+        at: anyFixture.deletingLastPathComponent(), includingPropertiesForKeys: nil
+    )
+    .filter { $0.pathExtension == "swift" }
+    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+}
+
 private func summary(_ contributions: [ComplexityContribution]) -> [String] {
     contributions.map {
-        "\($0.location.line) \($0.construct.rawValue) +\($0.points)" + ($0.nesting.map { " n\($0)" } ?? "")
+        "\($0.location.line) \($0.construct.rawValue) +\($0.points)"
+            + ($0.nesting.map { " n\($0)" } ?? "")
     }
 }
 
@@ -25,8 +39,7 @@ private func summary(_ contributions: [ComplexityContribution]) -> [String] {
 struct ContributionTests {
     @Test("Points add up to both values in every fixture, and the values do not change")
     func sumsMatchInFixtures() async throws {
-        let fixtures = try #require(
-            Bundle.module.urls(forResourcesWithExtension: "swift", subdirectory: "Fixtures"))
+        let fixtures = try fixtureSwiftFiles()
         #expect(!fixtures.isEmpty)
 
         for url in fixtures {
