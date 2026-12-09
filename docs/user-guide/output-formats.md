@@ -68,7 +68,8 @@ Structured data format for tool integration and programmatic processing.
             "column": "number"
           },
           "enclosingTypeName": "string, absent for free functions",
-          "suppressedMetrics": ["string, absent unless suppressed"]
+          "suppressedMetrics": ["string, absent unless suppressed"],
+          "contributions": "object, present only with --explain (see below)"
         }
       ],
       "summary": {
@@ -84,6 +85,33 @@ Structured data format for tool integration and programmatic processing.
   ]
 }
 ```
+
+With `--explain`, each function carries a `contributions` object. Each entry
+is one construct that added to the value. `points` includes `nesting`, which
+only cognitive entries have:
+
+```json
+{
+  "contributions": {
+    "cyclomatic": [
+      { "construct": "for", "points": 1, "location": { "line": 2, "column": 5 } }
+    ],
+    "cognitive": [
+      { "construct": "for", "points": 1, "nesting": 0, "location": { "line": 2, "column": 5 } },
+      { "construct": "if", "points": 2, "nesting": 1, "location": { "line": 3, "column": 9 } }
+    ]
+  }
+}
+```
+
+`construct` is one of `if`, `else if`, `else`, `guard`, `for`, `where`,
+`while`, `repeat`, `switch`, `case`, `catch`, `?:`, `&&`, `||`, `??`. The
+cognitive points add up to `cognitiveComplexity`; the cyclomatic points add up
+to `cyclomaticComplexity` minus 1.
+
+`column` counts UTF-8 bytes from the start of the line, starting at 1, like
+the function's own `location`. On a line with non-ASCII characters before the
+construct, it is larger than the column an editor shows.
 
 ### Example Output
 
@@ -210,6 +238,21 @@ Structured XML format for reporting tools.
   </file>
 </complexity-report>
 ```
+
+With `--explain`, each `<function>` also contains a `<contributions>` element:
+
+```xml
+<contributions>
+  <cyclomatic>
+    <contribution construct="for" line="2" column="5" points="1"/>
+  </cyclomatic>
+  <cognitive>
+    <contribution construct="if" line="3" column="9" points="2" nesting="1"/>
+  </cognitive>
+</contributions>
+```
+
+`&&` appears as `construct="&amp;&amp;"`.
 
 ### Example Output
 

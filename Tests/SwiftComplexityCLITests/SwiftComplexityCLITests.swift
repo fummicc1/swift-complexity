@@ -218,6 +218,12 @@ struct CLIConfigOptionTests {
         #expect(command.reportSuppressions == false)
     }
 
+    @Test("--explain defaults to false and is parsed")
+    func explainParsed() throws {
+        #expect(try ComplexityCommand.parse(["Sources"]).explain == false)
+        #expect(try ComplexityCommand.parse(["Sources", "--explain"]).explain == true)
+    }
+
     @Test("--report-suppressions is parsed")
     func reportSuppressionsParsed() throws {
         let command = try ComplexityCommand.parse(["Sources", "--report-suppressions"])

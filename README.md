@@ -61,6 +61,9 @@ swift run SwiftComplexityCLI Sources --threshold 10
 # JSON output for tooling integration
 swift run SwiftComplexityCLI Sources --format json --recursive
 
+# List the lines behind each value (text, json and xml formats)
+swift run SwiftComplexityCLI Sources --threshold 10 --explain
+
 # Xcode diagnostics format (for IDE integration)
 swift run SwiftComplexityCLI Sources --format xcode --threshold 15
 

@@ -60,6 +60,10 @@ public struct FunctionComplexity: Codable, Hashable, Sendable {
     /// threshold judgment is skipped.
     public let suppressedMetrics: Set<SuppressedMetric>?
 
+    /// The constructs that produced both values. `nil` unless the analyzer
+    /// was asked to record them.
+    public let contributions: ComplexityBreakdown?
+
     public init(
         name: String,
         signature: String,
@@ -68,7 +72,8 @@ public struct FunctionComplexity: Codable, Hashable, Sendable {
         location: SourceLocation,
         endLocation: SourceLocation? = nil,
         enclosingTypeName: String? = nil,
-        suppressedMetrics: Set<SuppressedMetric>? = nil
+        suppressedMetrics: Set<SuppressedMetric>? = nil,
+        contributions: ComplexityBreakdown? = nil
     ) {
         self.name = name
         self.signature = signature
@@ -78,6 +83,7 @@ public struct FunctionComplexity: Codable, Hashable, Sendable {
         self.endLocation = endLocation
         self.enclosingTypeName = enclosingTypeName
         self.suppressedMetrics = suppressedMetrics
+        self.contributions = contributions
     }
 
     /// Whether `metric` is suppressed for this function.

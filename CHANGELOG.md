@@ -6,6 +6,14 @@ the section for the version being released into the GitHub release as
 
 ## Unreleased
 
+### New features
+
+- `--explain` lists the lines behind each complexity value: the construct, its
+  position and the points it added, with the nesting part of cognitive points
+  shown separately. Available in the `text`, `json` (`contributions`) and
+  `xml` formats, and as the `explain` parameter of both MCP tools. Output
+  without the option is unchanged.
+
 ### Documentation
 
 - New guide: computing a CRAP score (complexity combined with per-function

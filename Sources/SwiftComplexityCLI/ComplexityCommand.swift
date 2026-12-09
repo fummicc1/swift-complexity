@@ -128,6 +128,13 @@ public struct ComplexityCommand: AsyncParsableCommand {
     @Flag(
         name: .long,
         help:
+            "List the lines behind each complexity value (text, json and xml formats)"
+    )
+    public var explain: Bool = false
+
+    @Flag(
+        name: .long,
+        help:
             "Print every function or type with a // swift-complexity:disable comment, and its current metric values, to stderr"
     )
     public var reportSuppressions: Bool = false
@@ -304,7 +311,7 @@ public struct ComplexityCommand: AsyncParsableCommand {
     /// Creates a ComplexityAnalyzer instance
     private func createAnalyzer() throws -> ComplexityAnalyzer {
         guard lcom4 || coupling, let indexStorePath = indexStorePath else {
-            return try ComplexityAnalyzer()
+            return try ComplexityAnalyzer(recordsContributions: explain)
         }
         let toolchainURL = toolchainPath.map { URL(fileURLWithPath: $0) }
         // lcom4Enabled keeps cohesion fields out of coupling-only runs; the
@@ -312,7 +319,8 @@ public struct ComplexityCommand: AsyncParsableCommand {
         return try ComplexityAnalyzer(
             indexStorePath: URL(fileURLWithPath: indexStorePath),
             toolchainPath: toolchainURL,
-            lcom4Enabled: lcom4
+            lcom4Enabled: lcom4,
+            recordsContributions: explain
         )
     }
 

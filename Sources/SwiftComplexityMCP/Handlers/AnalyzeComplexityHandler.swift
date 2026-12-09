@@ -28,6 +28,7 @@ enum AnalyzeComplexityHandler {
         let cyclomaticOnly = ParamExtractor.bool("cyclomatic_only", from: arguments)
         let cognitiveOnly = ParamExtractor.bool("cognitive_only", from: arguments)
         let lcom4 = ParamExtractor.bool("lcom4", from: arguments)
+        let explain = ParamExtractor.bool("explain", from: arguments)
         let indexStorePath = ParamExtractor.string("index_store_path", from: arguments)
         let toolchainPath = ParamExtractor.string("toolchain_path", from: arguments)
 
@@ -80,10 +81,11 @@ enum AnalyzeComplexityHandler {
                 let toolchainURL = toolchainPath.map { URL(fileURLWithPath: $0) }
                 analyzer = try ComplexityAnalyzer(
                     indexStorePath: URL(fileURLWithPath: indexStorePath),
-                    toolchainPath: toolchainURL
+                    toolchainPath: toolchainURL,
+                    recordsContributions: explain
                 )
             } else {
-                analyzer = try ComplexityAnalyzer()
+                analyzer = try ComplexityAnalyzer(recordsContributions: explain)
             }
 
             // Process files
