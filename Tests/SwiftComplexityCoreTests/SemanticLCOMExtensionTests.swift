@@ -40,39 +40,8 @@ import Testing
             let types = NominalTypeDetector().detectTypes(in: Parser.parse(source: source))
             let detected = try #require(types.first { $0.name == typeName })
 
-            #expect(try await calculator.calculate(for: detected) == expected)
+            #expect(try await calculator.calculate(for: detected, in: sources[0].path) == expected)
         }
-    }
-
-    private func fixtureURL(_ name: String) throws -> URL {
-        try #require(
-            Bundle.module.url(forResource: name, withExtension: "swift", subdirectory: "Fixtures"),
-            "fixture \(name).swift must be bundled"
-        )
-    }
-
-    /// Indexes `sources` into `directory/store`, independent of SwiftPM's build layout.
-    /// Per-file `-c` gives one index unit per file; `-typecheck` and `-wmo`
-    /// write a single unit, so IndexStoreDB would see only one file.
-    private func buildIndexStore(of sources: [URL], in directory: URL) throws -> URL {
-        let store = directory.appendingPathComponent("store")
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        process.currentDirectoryURL = directory
-        process.arguments =
-            [
-                "swiftc", "-c", "-module-name", "LCOM4Fixture",
-                "-index-store-path", store.path, "-index-ignore-system-modules",
-            ] + sources.map(\.path)
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        // Drain first: a full pipe blocks swiftc.
-        let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
-        try #require(process.terminationStatus == 0, "swiftc failed:\n\(log)")
-        return store
     }
 
 #endif
