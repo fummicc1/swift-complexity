@@ -9,7 +9,8 @@ import Testing
 #if IndexStore && os(macOS)
 
     /// Extension methods are children of the extension symbol in the index,
-    /// yet must count as members of the extended type.
+    /// yet must count as members of the extended type: in LCOM4 and in the
+    /// reported member counts.
     @Suite("Semantic LCOM4 with extensions", .tags(.integration, .calculators))
     struct SemanticLCOMExtensionTests {
 
@@ -25,6 +26,47 @@ import Testing
             ]
         )
         func extensionMethodsAreMembers(typeName: String, expected: Int) async throws {
+            try await withIndexedFixtures { sources, store in
+                let calculator = try SemanticLCOMCalculator(indexStorePath: store)
+                let source = try String(contentsOf: sources[0], encoding: .utf8)
+                let types = NominalTypeDetector().detectTypes(in: Parser.parse(source: source))
+                let detected = try #require(types.first { $0.name == typeName })
+
+                #expect(
+                    try await calculator.calculate(for: detected, in: sources[0].path) == expected)
+            }
+        }
+
+        /// The reported counts must describe the same members LCOM4 uses.
+        /// Expected values: see Fixtures/lcom4_extension_types.swift.
+        @Test(
+            "Member counts include extension methods",
+            arguments: [
+                ("Gateway", 4, 1),
+                ("SameFileGateway", 4, 1),
+                ("ExtensionOnly", 4, 2),
+            ]
+        )
+        func memberCountsIncludeExtensions(
+            typeName: String, methods: Int, properties: Int
+        ) async throws {
+            try await withIndexedFixtures { sources, store in
+                let analyzer = try ComplexityAnalyzer(indexStorePath: store)
+                let source = try String(contentsOf: sources[0], encoding: .utf8)
+                let result = try await analyzer.analyze(
+                    sourceFile: Parser.parse(source: source), filePath: sources[0].path
+                )
+                let cohesion = try #require(result.classCohesions?.first { $0.name == typeName })
+
+                #expect(cohesion.methodCount == methods)
+                #expect(cohesion.propertyCount == properties)
+            }
+        }
+
+        /// Indexes the fixtures into a fresh temporary directory, removed afterwards.
+        private func withIndexedFixtures(
+            _ test: (_ sources: [URL], _ store: URL) async throws -> Void
+        ) async throws {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("swift-complexity-tests-\(UUID().uuidString)")
             try FileManager.default.createDirectory(
@@ -33,14 +75,7 @@ import Testing
             defer { try? FileManager.default.removeItem(at: directory) }
 
             let sources = try Self.fixtures.map(fixtureURL)
-            let store = try buildIndexStore(of: sources, in: directory)
-
-            let calculator = try SemanticLCOMCalculator(indexStorePath: store)
-            let source = try String(contentsOf: sources[0], encoding: .utf8)
-            let types = NominalTypeDetector().detectTypes(in: Parser.parse(source: source))
-            let detected = try #require(types.first { $0.name == typeName })
-
-            #expect(try await calculator.calculate(for: detected, in: sources[0].path) == expected)
+            try await test(sources, try buildIndexStore(of: sources, in: directory))
         }
     }
 
