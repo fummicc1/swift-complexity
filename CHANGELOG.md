@@ -6,6 +6,13 @@ the section for the version being released into the GitHub release as
 
 ## Unreleased
 
+### Behavior changes
+
+- LCOM4 now counts methods declared in extensions, in the same file or
+  another file. Previously they were left out, so calls into them never
+  linked methods and LCOM4 came out too high. Types that keep behavior in
+  extensions may now report a lower LCOM4.
+
 ### New features
 
 - `--explain` lists the lines behind each complexity value: the construct, its

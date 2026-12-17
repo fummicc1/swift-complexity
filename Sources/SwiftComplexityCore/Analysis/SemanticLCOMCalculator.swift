@@ -129,8 +129,13 @@
                 return calculateFromSyntax(for: detectedType)
             }
 
-            // 2. Get members (methods and properties)
-            let members = try await queryMembers(of: classUSR)
+            // 2. Get members (methods and properties). Members declared in an
+            // extension are children of the extension symbol, not of the type,
+            // so each extension's members are gathered on top of the body's.
+            var members = try await queryMembers(of: classUSR)
+            for extensionUSR in findExtensionUSRs(of: classUSR) {
+                members += try await queryMembers(of: extensionUSR)
+            }
 
             let methods = members.filter {
                 $0.symbol.kind == .instanceMethod || $0.symbol.kind == .constructor
@@ -199,7 +204,27 @@
             }
         }
 
-        /// Gets members of class/struct/actor
+        /// Finds the extensions of a type, in any file of the index.
+        ///
+        /// The reference to `Foo` in `extension Foo` carries an `extendedBy`
+        /// relation pointing at the extension symbol.
+        private func findExtensionUSRs(of typeUSR: String) -> [String] {
+            var extensionUSRs: [String] = []
+            var seen: Set<String> = []
+
+            indexStoreDB.forEachSymbolOccurrence(byUSR: typeUSR, roles: .reference) { occurrence in
+                for relation in occurrence.relations where relation.roles.contains(.extendedBy) {
+                    if seen.insert(relation.symbol.usr).inserted {
+                        extensionUSRs.append(relation.symbol.usr)
+                    }
+                }
+                return true  // Continue search
+            }
+
+            return extensionUSRs
+        }
+
+        /// Gets the members declared directly in a type or extension body
         private func queryMembers(of classUSR: String) async throws -> [SymbolOccurrence] {
             var members: [SymbolOccurrence] = []
 

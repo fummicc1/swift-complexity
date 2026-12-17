@@ -193,6 +193,7 @@ See the [Usage Guide](docs/user-guide/usage.md#per-type-complexity-thresholds) f
 
 - **LCOM4 (Lack of Cohesion of Methods)**: Measures class cohesion by analyzing method-property relationships
   - **Connected Components**: Counts independent groups of related methods
+  - **Extensions**: Methods declared in extensions of the type, in any file, count as its methods
   - **Semantic Analysis**: Property accesses and method calls are resolved through IndexStoreDB, so both `self.property` and `property` are detected. A type that is missing from the index falls back to a syntax-only estimate
   - **Reporting**: Every format shows the LCOM4 values. The `xcode` and `sarif` formats flag an LCOM4 of 3 or more as a warning or error. LCOM4 does not change the exit code
   - **Requirements**: Requires `swift build` to generate index data
