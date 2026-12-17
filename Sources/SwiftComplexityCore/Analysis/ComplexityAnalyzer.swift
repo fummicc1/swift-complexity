@@ -107,7 +107,10 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                 var cohesions: [ClassCohesion] = []
 
                 for detectedType in nominalTypes {
-                    let lcom4Value = try await lcomCalculator.calculate(for: detectedType)
+                    let lcom4Value = try await lcomCalculator.calculate(
+                        for: detectedType,
+                        in: filePath
+                    )
 
                     // Calculate member counts
                     let (methods, properties) = extractMemberCounts(from: detectedType.members)
