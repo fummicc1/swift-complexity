@@ -11,7 +11,10 @@ the section for the version being released into the GitHub release as
 - LCOM4 now counts methods declared in extensions, in the same file or
   another file. Previously they were left out, so calls into them never
   linked methods and LCOM4 came out too high. Types that keep behavior in
-  extensions may now report a lower LCOM4.
+  extensions may now report a lower LCOM4. It can also go up: extension
+  methods that share no property or call with the rest of the type form a new
+  group. The `xcode` and `sarif` formats flag an LCOM4 of 3 or more, so they
+  may report types they did not report before. The exit code does not change.
 
 ### New features
 
