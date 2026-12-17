@@ -112,8 +112,15 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                         in: filePath
                     )
 
-                    // Calculate member counts
-                    let (methods, properties) = extractMemberCounts(from: detectedType.members)
+                    // Body members from syntax; extension methods (any file) from the index
+                    let (bodyMethods, properties) = extractMemberCounts(
+                        from: detectedType.members
+                    )
+                    let extensionMethods = try await lcomCalculator.countExtensionMethods(
+                        of: detectedType,
+                        in: filePath
+                    )
+                    let methods = bodyMethods + extensionMethods
 
                     // Convert NominalTypeKind to NominalType
                     let nominalType: NominalType
