@@ -175,6 +175,28 @@
             )
         }
 
+        /// Counts instance methods and initializers declared in the type's
+        /// extensions, in any file. Callers count the type body from syntax;
+        /// this adds what syntax cannot see. Static methods, computed
+        /// properties and compiler-generated members are not counted.
+        func countExtensionMethods(
+            of detectedType: DetectedNominal,
+            in filePath: String
+        ) async throws -> Int {
+            guard let typeUSR = findUSR(of: detectedType, in: filePath) else { return 0 }
+
+            var methodUSRs: Set<String> = []
+            for extensionUSR in findExtensionUSRs(of: typeUSR) {
+                for member in try await queryMembers(of: extensionUSR)
+                where (member.symbol.kind == .instanceMethod || member.symbol.kind == .constructor)
+                    && !member.roles.contains(.implicit)
+                {
+                    methodUSRs.insert(member.symbol.usr)
+                }
+            }
+            return methodUSRs.count
+        }
+
         // MARK: - IndexStore-DB Integration
 
         /// USR of the type declared at `detectedType`'s line in `filePath`.
