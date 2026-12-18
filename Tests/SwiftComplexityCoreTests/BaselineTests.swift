@@ -701,3 +701,31 @@ struct BaselineSummaryTests {
                 == nil)
     }
 }
+
+@Suite("Baseline comparison at scale", .tags(.unit))
+struct BaselineScaleTests {
+
+    @Test("A baseline with 100,000 functions is compared")
+    func largeBaseline() {
+        let functions = (0..<100_000).map { index in
+            f(signature: "func f\(index)()", cyclomatic: 20, cognitive: 0, line: index + 1)
+        }
+        let recorded = stride(from: 0, to: functions.count, by: 100).map { start in
+            ComplexityResult(
+                filePath: "/b/S/F\(start).swift", functions: Array(functions[start..<start + 100]))
+        }
+        let current = recorded.map {
+            ComplexityResult(
+                filePath: $0.filePath.replacingOccurrences(of: "/b/", with: "/h/"),
+                functions: $0.functions)
+        }
+
+        let comparison = BaselineComparator.compare(
+            current: current, baseline: BaselineFile(toolVersion: nil, files: recorded),
+            fallbackThreshold: 15)
+
+        #expect(comparison.toleratedCount == 100_000)
+        #expect(comparison.regressions.isEmpty)
+        #expect(comparison.matchedFileCount == 1_000)
+    }
+}

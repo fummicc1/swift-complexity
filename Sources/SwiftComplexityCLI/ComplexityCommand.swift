@@ -132,6 +132,13 @@ public struct ComplexityCommand: AsyncParsableCommand {
     )
     public var explain: Bool = false
 
+    @Option(
+        name: .long,
+        help:
+            "A previous --format json report. Only violations that are new or worse than it are reported and fail the run"
+    )
+    public var baseline: String?
+
     @Flag(
         name: .long,
         help:
@@ -166,6 +173,10 @@ public struct ComplexityCommand: AsyncParsableCommand {
                         .utf8))
         }
 
+        // Read before analyzing so a mistyped path fails at once instead of
+        // after the whole project has been processed.
+        let baselineFile = try loadBaseline(configuration: configuration)
+
         logVerboseConfiguration(configuration: configuration)
 
         do {
@@ -190,17 +201,22 @@ public struct ComplexityCommand: AsyncParsableCommand {
                 printSuppressionsReport(results: results)
             }
 
+            let comparison = baselineFile.map {
+                compare(results: results, with: $0, configuration: configuration)
+            }
+
             let outputOptions = OutputOptions(
                 showCyclomaticOnly: cyclomaticOnly,
                 showCognitiveOnly: cognitiveOnly,
                 showLCOM4: lcom4,
                 threshold: threshold,
-                thresholdConfiguration: configuration
+                thresholdConfiguration: configuration,
+                baselineComparison: comparison
             )
 
             let filteredResults = filterByThreshold(
                 results: results, threshold: threshold, configuration: configuration,
-                metrics: outputOptions.gatedMetrics)
+                metrics: outputOptions.gatedMetrics, comparison: comparison)
 
             let formatter = OutputFormatter()
             let output = formatter.format(
@@ -211,7 +227,7 @@ public struct ComplexityCommand: AsyncParsableCommand {
             if threshold != nil || !configuration.isEmpty || configuration.coupling != nil,
                 hasExceededThreshold(
                     results: results, threshold: threshold, configuration: configuration,
-                    metrics: outputOptions.gatedMetrics)
+                    metrics: outputOptions.gatedMetrics, comparison: comparison)
             {
                 throw ExitCode(1)
             }
@@ -242,6 +258,55 @@ public struct ComplexityCommand: AsyncParsableCommand {
             print("Error: \(error.localizedDescription)")
             throw ExitCode.failure
         }
+    }
+
+    private func loadBaseline(configuration: ThresholdConfiguration) throws -> BaselineFile? {
+        guard let baseline else { return nil }
+
+        guard threshold != nil || !configuration.isEmpty else {
+            print("Error: --baseline requires a threshold (--threshold or a config file).")
+            throw ExitCode.failure
+        }
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: URL(fileURLWithPath: baseline))
+        } catch {
+            print("Error: Cannot read baseline file '\(baseline)': \(error.localizedDescription)")
+            throw ExitCode.failure
+        }
+
+        do {
+            return try BaselineFile.decode(from: data)
+        } catch {
+            print(
+                "Error: '\(baseline)' is not swift-complexity JSON output. Create it with --format json."
+            )
+            throw ExitCode.failure
+        }
+    }
+
+    private func compare(
+        results: [ComplexityResult],
+        with baselineFile: BaselineFile,
+        configuration: ThresholdConfiguration
+    ) -> BaselineComparison {
+        let comparison = BaselineComparator.compare(
+            current: results,
+            baseline: baselineFile,
+            configuration: configuration,
+            fallbackThreshold: threshold,
+            metrics: OutputOptions(
+                showCyclomaticOnly: cyclomaticOnly, showCognitiveOnly: cognitiveOnly
+            ).gatedMetrics)
+
+        let lines = [
+            comparison.versionWarning(currentVersion: SwiftComplexityVersion.current),
+            comparison.unmatchedFilesWarning,
+            comparison.summary,
+        ].compactMap { $0 }
+        FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+        return comparison
     }
 
     /// Validates mutually exclusive flags
@@ -374,18 +439,22 @@ public struct ComplexityCommand: AsyncParsableCommand {
         FileHandle.standardError.write(Data(header.utf8))
     }
 
-    private func filterByThreshold(
+    func filterByThreshold(
         results: [ComplexityResult],
         threshold: Int?,
         configuration: ThresholdConfiguration,
-        metrics: Set<SuppressedMetric>
+        metrics: Set<SuppressedMetric>,
+        comparison: BaselineComparison? = nil
     ) -> [ComplexityResult] {
         // No filtering when neither a global threshold nor any config rule is set.
         guard threshold != nil || !configuration.isEmpty else { return results }
 
         return results.compactMap { result in
             let filteredFunctions = result.functions.filter { function in
-                configuration.isExceeded(function, fallback: threshold, metrics: metrics)
+                guard let comparison else {
+                    return configuration.isExceeded(function, fallback: threshold, metrics: metrics)
+                }
+                return !comparison.changes(for: function, in: result.filePath).isEmpty
             }
 
             // For LCOM4, filter classes with low cohesion (LCOM4 >= 3),
@@ -418,10 +487,14 @@ public struct ComplexityCommand: AsyncParsableCommand {
         results: [ComplexityResult],
         threshold: Int?,
         configuration: ThresholdConfiguration,
-        metrics: Set<SuppressedMetric>
+        metrics: Set<SuppressedMetric>,
+        comparison: BaselineComparison?
     ) -> Bool {
+        if let comparison, !comparison.regressions.isEmpty {
+            return true
+        }
         for result in results {
-            for function in result.functions {
+            for function in result.functions where comparison == nil {
                 if configuration.isExceeded(function, fallback: threshold, metrics: metrics) {
                     return true
                 }
