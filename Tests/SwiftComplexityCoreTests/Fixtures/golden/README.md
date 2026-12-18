@@ -21,6 +21,8 @@ way before comparing:
 1. Make `filePath` values repo-relative (strip the absolute repo-root prefix).
 2. Sort all object keys.
 3. Sort every `suppressedMetrics` array.
+4. Drop the top-level `toolVersion` from the current output. The goldens
+   predate that key, and its value changes with every release.
 
 Everything else (file order, function order, all values) is deterministic and
 must match exactly.

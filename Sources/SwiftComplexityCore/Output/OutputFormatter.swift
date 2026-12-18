@@ -161,7 +161,8 @@ public class OutputFormatter {
     private func formatContribution(_ contribution: ComplexityContribution) -> String {
         let position = "\(contribution.location.line):\(contribution.location.column)"
             .padding(toLength: 8, withPad: " ", startingAt: 0)
-        let construct = contribution.construct.rawValue.padding(toLength: 7, withPad: " ", startingAt: 0)
+        let construct = contribution.construct.rawValue.padding(
+            toLength: 7, withPad: " ", startingAt: 0)
         let nesting =
             (contribution.nesting ?? 0) > 0 ? " (nesting \(contribution.nesting ?? 0))" : ""
         return "    \(position) \(construct) +\(contribution.points)\(nesting)"
@@ -351,8 +352,9 @@ public class OutputFormatter {
 
     private func formatAsJSON(results: [ComplexityResult], options: OutputOptions) -> String {
         do {
-            let jsonData = try JSONEncoder().encode(["files": results])
-            return String(data: jsonData, encoding: .utf8) ?? "{}"
+            return try ComplexityReport(
+                toolVersion: SwiftComplexityVersion.current, files: results
+            ).encodedString()
         } catch {
             return "{\"error\": \"Failed to encode JSON: \(error.localizedDescription)\"}"
         }

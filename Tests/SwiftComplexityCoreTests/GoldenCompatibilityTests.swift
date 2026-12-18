@@ -52,14 +52,17 @@ import Testing
         /// Canonical form shared with the goldens: repo-relative paths, then a
         /// JSON object tree whose `suppressedMetrics` arrays are sorted (Set
         /// encoding order is nondeterministic). Object key order is irrelevant to
-        /// the NSDictionary comparison used by the tests.
+        /// the NSDictionary comparison used by the tests. The top-level
+        /// `toolVersion` is dropped: the goldens predate it and it changes with
+        /// every release.
         ///
         /// Relativization happens on parsed values, never on the raw JSON
         /// string: JSONEncoder escapes slashes ("\/"), so a textual search for
         /// the repo root silently matches nothing.
         private func canonicalize(_ json: String) throws -> NSDictionary {
             let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
-            let dictionary = try #require(object as? [String: Any])
+            var dictionary = try #require(object as? [String: Any])
+            dictionary["toolVersion"] = nil
             return try #require(normalized(dictionary) as? NSDictionary)
         }
 
