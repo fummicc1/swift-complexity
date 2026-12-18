@@ -86,6 +86,10 @@ public class OutputFormatter {
                 parts.append(complexitySection)
             }
 
+            if let baselineSection = formatBaselineSection(result: result, options: options) {
+                parts.append(baselineSection)
+            }
+
             if let breakdownSection = formatBreakdownSection(result: result, options: options) {
                 parts.append(breakdownSection)
             }
@@ -127,6 +131,30 @@ public class OutputFormatter {
 
     /// Lists, per function, the constructs behind each complexity value.
     /// Present only when the analyzer recorded contributions.
+    private func formatBaselineSection(
+        result: ComplexityResult,
+        options: OutputOptions
+    ) -> String? {
+        guard let comparison = options.baselineComparison else { return nil }
+        let lines = result.functions.flatMap { function in
+            comparison.metricChanges(for: function, in: result.filePath).map { entry in
+                let subject = "  \(function.name) (line \(function.location.line)): "
+                let metric = entry.metric.rawValue
+                switch entry.change {
+                case .worsened(let previous):
+                    return subject + "\(metric) \(previous) → \(entry.value) (worsened)"
+                case .new(let previous?):
+                    return subject
+                        + "\(metric) \(previous) → \(entry.value) (new, was below threshold)"
+                case .new(nil):
+                    return subject + "\(metric) \(entry.value) (new)"
+                }
+            }
+        }
+        guard !lines.isEmpty else { return nil }
+        return "Compared with baseline:\n" + lines.joined(separator: "\n") + "\n"
+    }
+
     private func formatBreakdownSection(
         result: ComplexityResult,
         options: OutputOptions
@@ -374,7 +402,8 @@ public class OutputFormatter {
     private func formatAsJSON(results: [ComplexityResult], options: OutputOptions) -> String {
         do {
             return try ComplexityReport(
-                toolVersion: SwiftComplexityVersion.current, files: results
+                toolVersion: SwiftComplexityVersion.current, files: results,
+                comparison: options.baselineComparison
             ).encodedString()
         } catch {
             return "{\"error\": \"Failed to encode JSON: \(error.localizedDescription)\"}"
@@ -386,6 +415,9 @@ public class OutputFormatter {
         xml += "<complexity-report>\n"
         for result in results {
             xml += xmlFileElement(result)
+        }
+        if let comparison = options.baselineComparison {
+            xml += xmlBaselineComparison(comparison)
         }
         xml += "</complexity-report>\n"
         return xml
@@ -413,6 +445,28 @@ public class OutputFormatter {
         }
 
         xml += "  </file>\n"
+        return xml
+    }
+
+    private func xmlBaselineComparison(_ comparison: BaselineComparison) -> String {
+        var xml = "  <baseline-comparison new=\"\(comparison.newCount)\" "
+        xml += "worsened=\"\(comparison.worsenedCount)\" "
+        xml += "tolerated=\"\(comparison.toleratedCount)\">\n"
+        for regression in comparison.regressions {
+            let function = regression.function
+            for entry in comparison.metricChanges(for: function, in: regression.filePath) {
+                xml += "    <regression file=\"\(xmlEscape(regression.filePath))\" "
+                xml += "name=\"\(xmlEscape(function.name))\" "
+                xml += "line=\"\(function.location.line)\" "
+                xml += "metric=\"\(entry.metric.rawValue)\" "
+                xml += "value=\"\(entry.value)\" "
+                if let previous = entry.change.previous {
+                    xml += "baseline-value=\"\(previous)\" "
+                }
+                xml += "kind=\"\(entry.change.kind)\"/>\n"
+            }
+        }
+        xml += "  </baseline-comparison>\n"
         return xml
     }
 
@@ -563,6 +617,20 @@ public class OutputFormatter {
 
         return
             "\(filePath):\(function.location.line):\(function.location.column): \(severity): \(message)"
+            + baselineNote(for: function, in: filePath, options: options)
+    }
+
+    private func baselineNote(
+        for function: FunctionComplexity, in filePath: String, options: OutputOptions
+    ) -> String {
+        guard let comparison = options.baselineComparison else { return "" }
+        let notes = comparison.metricChanges(for: function, in: filePath).map { entry in
+            guard let previous = entry.change.previous else {
+                return "\(entry.metric.rawValue) new"
+            }
+            return "\(entry.metric.rawValue) \(previous) → \(entry.value)"
+        }
+        return notes.isEmpty ? "" : " [baseline: \(notes.joined(separator: ", "))]"
     }
 
     /// Creates a cohesion diagnostic message

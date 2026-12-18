@@ -117,3 +117,43 @@ extension BaselineComparison {
             + "Every violation is reported as new."
     }
 }
+
+// MARK: - Reporting
+
+extension BaselineComparison.Change {
+    var previous: Int? {
+        switch self {
+        case .new(let previous): return previous
+        case .worsened(let previous): return previous
+        }
+    }
+
+    /// The word every output format uses for this change.
+    var kind: String {
+        switch self {
+        case .new: return "new"
+        case .worsened: return "worsened"
+        }
+    }
+}
+
+extension BaselineComparison {
+    /// One new or worsened metric of a function, with its current value.
+    struct MetricChange {
+        let metric: SuppressedMetric
+        let value: Int
+        let change: Change
+    }
+
+    /// The changes of `function` in the order every output lists metrics.
+    func metricChanges(
+        for function: FunctionComplexity, in filePath: String
+    ) -> [MetricChange] {
+        let changes = changes(for: function, in: filePath)
+        return Self.metricOrder.compactMap { metric in
+            guard let change = changes[metric], let value = function.complexity(for: metric)
+            else { return nil }
+            return MetricChange(metric: metric, value: value, change: change)
+        }
+    }
+}

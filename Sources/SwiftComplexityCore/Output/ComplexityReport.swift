@@ -4,6 +4,53 @@ import Foundation
 struct ComplexityReport: Encodable {
     let toolVersion: String
     let files: [ComplexityResult]
+    let baselineComparison: Comparison?
+
+    struct Comparison: Encodable {
+        let newCount: Int
+        let worsenedCount: Int
+        let toleratedCount: Int
+        let regressions: [Regression]
+    }
+
+    /// One new or worsened metric. A function with two has two entries.
+    struct Regression: Encodable {
+        let filePath: String
+        let name: String
+        let signature: String
+        let enclosingTypeName: String?
+        let line: Int
+        let metric: SuppressedMetric
+        let value: Int
+        let baselineValue: Int?
+        let kind: String
+    }
+
+    init(toolVersion: String, files: [ComplexityResult], comparison: BaselineComparison?) {
+        self.toolVersion = toolVersion
+        self.files = files
+        self.baselineComparison = comparison.map { comparison in
+            Comparison(
+                newCount: comparison.newCount,
+                worsenedCount: comparison.worsenedCount,
+                toleratedCount: comparison.toleratedCount,
+                regressions: comparison.regressions.flatMap { regression in
+                    comparison.metricChanges(for: regression.function, in: regression.filePath)
+                        .map { entry in
+                            Regression(
+                                filePath: regression.filePath,
+                                name: regression.function.name,
+                                signature: regression.function.signature,
+                                enclosingTypeName: regression.function.enclosingTypeName,
+                                line: regression.function.location.line,
+                                metric: entry.metric,
+                                value: entry.value,
+                                baselineValue: entry.change.previous,
+                                kind: entry.change.kind)
+                        }
+                })
+        }
+    }
 
     func encodedString() throws -> String {
         let encoder = JSONEncoder()
