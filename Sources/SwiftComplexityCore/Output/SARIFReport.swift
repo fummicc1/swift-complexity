@@ -186,8 +186,8 @@ extension OutputFormatter {
                 ),
             ]
 
-            let exceeding = function.exceedingMetrics(
-                threshold: threshold, among: options.gatedMetrics)
+            let exceeding = options.reportedMetrics(
+                of: function, in: result.filePath, threshold: threshold)
             return metrics.compactMap { metric in
                 guard exceeding.contains(metric.metric) else { return nil }
                 let message =

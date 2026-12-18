@@ -9,18 +9,24 @@ public struct OutputOptions {
     /// per-function threshold from the function's enclosing type.
     public let thresholdConfiguration: ThresholdConfiguration?
 
+    /// When set, only violations that are new or worse than the baseline are
+    /// reported, each with the value the baseline recorded.
+    public let baselineComparison: BaselineComparison?
+
     public init(
         showCyclomaticOnly: Bool = false,
         showCognitiveOnly: Bool = false,
         showLCOM4: Bool = false,
         threshold: Int? = nil,
-        thresholdConfiguration: ThresholdConfiguration? = nil
+        thresholdConfiguration: ThresholdConfiguration? = nil,
+        baselineComparison: BaselineComparison? = nil
     ) {
         self.showCyclomaticOnly = showCyclomaticOnly
         self.showCognitiveOnly = showCognitiveOnly
         self.showLCOM4 = showLCOM4
         self.threshold = threshold
         self.thresholdConfiguration = thresholdConfiguration
+        self.baselineComparison = baselineComparison
     }
 
     /// Function-level metrics that take part in threshold judgments (result
@@ -31,6 +37,19 @@ public struct OutputOptions {
         if showCyclomaticOnly { return [.cyclomatic] }
         if showCognitiveOnly { return [.cognitive] }
         return SuppressedMetric.functionLevel
+    }
+
+    /// The metrics of `function` to report as violations: those that reach
+    /// `threshold`, narrowed to the new or worsened ones when a baseline is
+    /// compared. Text breakdowns, Xcode diagnostics and SARIF results all ask
+    /// here so they cannot disagree.
+    func reportedMetrics(
+        of function: FunctionComplexity, in filePath: String, threshold: Int
+    ) -> Set<SuppressedMetric> {
+        let exceeding = function.exceedingMetrics(threshold: threshold, among: gatedMetrics)
+        guard let baselineComparison else { return exceeding }
+        let changes = baselineComparison.changes(for: function, in: filePath)
+        return exceeding.filter { changes[$0] != nil }
     }
 }
 
@@ -114,7 +133,8 @@ public class OutputFormatter {
     ) -> String? {
         let blocks = result.functions.compactMap { function -> String? in
             guard let breakdown = function.contributions else { return nil }
-            return formatBreakdown(breakdown, of: function, options: options)
+            return formatBreakdown(
+                breakdown, of: function, in: result.filePath, options: options)
         }
         guard !blocks.isEmpty else { return nil }
         return "Contributions:\n" + blocks.joined(separator: "\n")
@@ -123,6 +143,7 @@ public class OutputFormatter {
     private func formatBreakdown(
         _ breakdown: ComplexityBreakdown,
         of function: FunctionComplexity,
+        in filePath: String,
         options: OutputOptions
     ) -> String {
         let threshold =
@@ -131,7 +152,7 @@ public class OutputFormatter {
             ?? options.threshold
         let reached =
             threshold.map {
-                function.exceedingMetrics(threshold: $0, among: options.gatedMetrics)
+                options.reportedMetrics(of: function, in: filePath, threshold: $0)
             } ?? []
 
         var lines = ["\(function.name) (line \(function.location.line))"]
@@ -504,8 +525,7 @@ public class OutputFormatter {
                     ?? options.threshold
                 let threshold = resolved ?? 10
                 return createComplexityDiagnostic(
-                    for: function, in: result.filePath, threshold: threshold,
-                    metrics: options.gatedMetrics)
+                    for: function, in: result.filePath, threshold: threshold, options: options)
             }
         }
 
@@ -530,9 +550,9 @@ public class OutputFormatter {
         for function: FunctionComplexity,
         in filePath: String,
         threshold: Int,
-        metrics: Set<SuppressedMetric>
+        options: OutputOptions
     ) -> String? {
-        let exceeding = function.exceedingMetrics(threshold: threshold, among: metrics)
+        let exceeding = options.reportedMetrics(of: function, in: filePath, threshold: threshold)
         guard !exceeding.isEmpty else { return nil }
 
         let severity =
