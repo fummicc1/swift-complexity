@@ -490,21 +490,20 @@ public struct ComplexityCommand: AsyncParsableCommand {
         metrics: Set<SuppressedMetric>,
         comparison: BaselineComparison?
     ) -> Bool {
-        if let comparison, !comparison.regressions.isEmpty {
-            return true
-        }
-        for result in results {
-            for function in result.functions where comparison == nil {
-                if configuration.isExceeded(function, fallback: threshold, metrics: metrics) {
-                    return true
+        let hasFunctionViolation =
+            comparison.map { !$0.regressions.isEmpty }
+            ?? results.contains { result in
+                result.functions.contains {
+                    configuration.isExceeded($0, fallback: threshold, metrics: metrics)
                 }
             }
-            for coupling in result.typeCouplings ?? []
-            where !configuration.couplingViolations(coupling).isEmpty {
-                return true
+        // Coupling has no baseline, so it gates the same way with or without one.
+        return hasFunctionViolation
+            || results.contains { result in
+                (result.typeCouplings ?? []).contains {
+                    !configuration.couplingViolations($0).isEmpty
+                }
             }
-        }
-        return false
     }
 
     /// One-line attribution summary to stderr (details with --verbose). The

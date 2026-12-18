@@ -87,31 +87,27 @@ public enum BaselineComparator {
         var recorded: [Position: [SuppressedMetric: Int]] = [:]
         var movedCurrent: [Key: [Position]] = [:]
         var movedBaseline: [Key: [FunctionComplexity]] = [:]
-        var pairedBaselineFiles: Set<Int> = []
 
         for (fileIndex, result) in current.enumerated() {
             let currentGroups = positionsByKey(result.functions, file: fileIndex)
-            guard let baselineIndex = filePairs[fileIndex] else {
-                collectMoveCandidates(currentGroups, into: &movedCurrent)
-                continue
+            let baselineGroups = filePairs[fileIndex].map {
+                Dictionary(grouping: baseline.files[$0].functions, by: Key.init)
             }
-            pairedBaselineFiles.insert(baselineIndex)
-            let baselineGroups = Dictionary(
-                grouping: baseline.files[baselineIndex].functions, by: Key.init)
 
             for (key, positions) in currentGroups {
-                guard let counterparts = baselineGroups[key] else {
+                if let counterparts = baselineGroups?[key] {
+                    pairByRank(
+                        positions, in: result.functions, with: counterparts, into: &recorded)
+                } else {
                     collectMoveCandidates([key: positions], into: &movedCurrent)
-                    continue
                 }
-                pairByRank(
-                    positions, in: result.functions, with: counterparts, into: &recorded)
             }
-            for (key, functions) in baselineGroups where currentGroups[key] == nil {
-                collectMoveCandidates([key: functions], into: &movedBaseline)
-            }
+            collectMoveCandidates(
+                (baselineGroups ?? [:]).filter { currentGroups[$0.key] == nil },
+                into: &movedBaseline)
         }
 
+        let pairedBaselineFiles = Set(filePairs.values)
         for (baselineIndex, result) in baseline.files.enumerated()
         where !pairedBaselineFiles.contains(baselineIndex) {
             collectMoveCandidates(
@@ -120,13 +116,9 @@ public enum BaselineComparator {
 
         // A function that left its file is the same function only when exactly
         // one candidate exists on each side; anything else would be a guess.
-        for (key, positions) in movedCurrent {
-            guard
-                positions.count == 1, let position = positions.first,
-                let candidates = movedBaseline[key], candidates.count == 1,
-                let counterpart = candidates.first
-            else { continue }
-            recorded[position] = values(of: counterpart)
+        for (key, positions) in movedCurrent where positions.count == 1 {
+            guard let candidates = movedBaseline[key], candidates.count == 1 else { continue }
+            recorded[positions[0]] = values(of: candidates[0])
         }
         return recorded
     }
