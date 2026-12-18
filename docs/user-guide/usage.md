@@ -40,6 +40,7 @@ swift-complexity path/to/directory --recursive
 
 - `--threshold <number>` - Complexity threshold. Only functions that reach it are shown, and the exit code is 1 if any does
 - `--config <path>` - Path to a per-type threshold config file (YAML). Defaults to `.swift-complexity.yml` in the current directory if present
+- `--baseline <path>` - An earlier `--format json` report. Only violations that are new or worse than it are shown and fail the run. Needs a threshold. See [Comparing Against a Baseline](baseline.md)
 - `--cyclomatic-only` - Report and gate on cyclomatic complexity only. The other metric is left out of the table and never counted against the threshold
 - `--cognitive-only` - Report and gate on cognitive complexity only. The other metric is left out of the table and never counted against the threshold
 - `--recursive` - Recursively analyze subdirectories
@@ -86,6 +87,10 @@ swift-complexity Sources --format xml > complexity.xml
 ```bash
 # Set complexity threshold
 swift-complexity Sources --threshold 10
+
+# Fail only on violations that are new or worse than an earlier report
+swift-complexity Sources --recursive --format json > baseline.json
+swift-complexity Sources --recursive --threshold 10 --baseline baseline.json
 
 # Exclude test and mock files (regular expressions, one --exclude each)
 swift-complexity Sources --recursive --exclude 'Tests?\.swift$' --exclude 'Mock'
