@@ -117,14 +117,10 @@
         }
 
         /// Calculates LCOM4 value for Nominal Type (class/struct/actor)
-        func calculate(for detectedType: DetectedNominal) async throws -> Int {
+        /// - Parameter filePath: File `detectedType` was parsed from; the type is looked up there.
+        func calculate(for detectedType: DetectedNominal, in filePath: String) async throws -> Int {
             // 1. Get USR from DetectedNominal
-            guard
-                let classUSR = try await findUSR(
-                    for: detectedType.name,
-                    kind: detectedType.type.symbolKind
-                )
-            else {
+            guard let classUSR = findUSR(of: detectedType, in: filePath) else {
                 // Fall back to basic syntax analysis if symbol not found
                 return calculateFromSyntax(for: detectedType)
             }
@@ -181,27 +177,17 @@
 
         // MARK: - IndexStore-DB Integration
 
-        /// Searches for USR of class/struct/actor
-        private func findUSR(for name: String, kind: IndexSymbolKind) async throws -> String? {
-            return try await withCheckedThrowingContinuation { continuation in
-                var foundUSR: String? = nil
-
-                indexStoreDB.forEachCanonicalSymbolOccurrence(
-                    containing: name,
-                    anchorStart: false,
-                    anchorEnd: false,
-                    subsequence: false,
-                    ignoreCase: false
-                ) { occurrence in
-                    if occurrence.symbol.name == name && occurrence.symbol.kind == kind {
-                        foundUSR = occurrence.symbol.usr
-                        return false  // Stop search
-                    }
-                    return true  // Continue search
-                }
-
-                continuation.resume(returning: foundUSR)
-            }
+        /// USR of the type declared at `detectedType`'s line in `filePath`.
+        /// Not by name: that picks any same-named type (e.g. another nested `State`).
+        /// Nil if the file is not indexed; caller falls back to syntax.
+        private func findUSR(of detectedType: DetectedNominal, in filePath: String) -> String? {
+            // `location` is the keyword, the index points at the name: same line in practice.
+            indexStoreDB.symbolOccurrences(inFilePath: filePath).first {
+                $0.roles.contains(.definition)
+                    && $0.symbol.kind == detectedType.type.symbolKind
+                    && $0.symbol.name == detectedType.name
+                    && $0.location.line == detectedType.location.line
+            }?.symbol.usr
         }
 
         /// Finds the extensions of a type, in any file of the index.
