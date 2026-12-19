@@ -33,7 +33,8 @@ import Testing
                 let detected = try #require(types.first { $0.name == typeName })
 
                 #expect(
-                    try await calculator.calculate(for: detected, in: sources[0].path) == expected)
+                    try await calculator.calculate(for: detected, in: sources[0].path) == expected
+                )
             }
         }
 
