@@ -186,12 +186,16 @@ extension OutputFormatter {
                 ),
             ]
 
-            let exceeding = function.exceedingMetrics(
-                threshold: threshold, among: options.gatedMetrics)
+            let exceeding = options.reportedMetrics(
+                of: function, in: result.filePath, threshold: threshold)
             return metrics.compactMap { metric in
                 guard exceeding.contains(metric.metric) else { return nil }
+                let recorded = options.baselineComparison.map { comparison in
+                    comparison.changes(for: function, in: result.filePath)[metric.metric]?.previous
+                        .map { ", baseline: \($0)" } ?? ", not in baseline"
+                }
                 let message =
-                    "Function '\(function.name)' has \(metric.label) complexity \(metric.value) (threshold: \(threshold))"
+                    "Function '\(function.name)' has \(metric.label) complexity \(metric.value) (threshold: \(threshold)\(recorded ?? ""))"
                 return SARIFResult(
                     ruleId: metric.ruleId,
                     level: metric.value >= threshold * 2 ? "error" : "warning",

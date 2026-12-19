@@ -9,18 +9,24 @@ public struct OutputOptions {
     /// per-function threshold from the function's enclosing type.
     public let thresholdConfiguration: ThresholdConfiguration?
 
+    /// When set, only violations that are new or worse than the baseline are
+    /// reported, each with the value the baseline recorded.
+    public let baselineComparison: BaselineComparison?
+
     public init(
         showCyclomaticOnly: Bool = false,
         showCognitiveOnly: Bool = false,
         showLCOM4: Bool = false,
         threshold: Int? = nil,
-        thresholdConfiguration: ThresholdConfiguration? = nil
+        thresholdConfiguration: ThresholdConfiguration? = nil,
+        baselineComparison: BaselineComparison? = nil
     ) {
         self.showCyclomaticOnly = showCyclomaticOnly
         self.showCognitiveOnly = showCognitiveOnly
         self.showLCOM4 = showLCOM4
         self.threshold = threshold
         self.thresholdConfiguration = thresholdConfiguration
+        self.baselineComparison = baselineComparison
     }
 
     /// Function-level metrics that take part in threshold judgments (result
@@ -31,6 +37,19 @@ public struct OutputOptions {
         if showCyclomaticOnly { return [.cyclomatic] }
         if showCognitiveOnly { return [.cognitive] }
         return SuppressedMetric.functionLevel
+    }
+
+    /// The metrics of `function` to report as violations: those that reach
+    /// `threshold`, narrowed to the new or worsened ones when a baseline is
+    /// compared. Text breakdowns, Xcode diagnostics and SARIF results all ask
+    /// here so they cannot disagree.
+    func reportedMetrics(
+        of function: FunctionComplexity, in filePath: String, threshold: Int
+    ) -> Set<SuppressedMetric> {
+        let exceeding = function.exceedingMetrics(threshold: threshold, among: gatedMetrics)
+        guard let baselineComparison else { return exceeding }
+        let changes = baselineComparison.changes(for: function, in: filePath)
+        return exceeding.filter { changes[$0] != nil }
     }
 }
 
@@ -65,6 +84,10 @@ public class OutputFormatter {
 
             if let complexitySection = formatComplexitySection(result: result, options: options) {
                 parts.append(complexitySection)
+            }
+
+            if let baselineSection = formatBaselineSection(result: result, options: options) {
+                parts.append(baselineSection)
             }
 
             if let breakdownSection = formatBreakdownSection(result: result, options: options) {
@@ -108,13 +131,38 @@ public class OutputFormatter {
 
     /// Lists, per function, the constructs behind each complexity value.
     /// Present only when the analyzer recorded contributions.
+    private func formatBaselineSection(
+        result: ComplexityResult,
+        options: OutputOptions
+    ) -> String? {
+        guard let comparison = options.baselineComparison else { return nil }
+        let lines = result.functions.flatMap { function in
+            comparison.metricChanges(for: function, in: result.filePath).map { entry in
+                let subject = "  \(function.name) (line \(function.location.line)): "
+                let metric = entry.metric.rawValue
+                switch entry.change {
+                case .worsened(let previous):
+                    return subject + "\(metric) \(previous) → \(entry.value) (worsened)"
+                case .new(let previous?):
+                    return subject
+                        + "\(metric) \(previous) → \(entry.value) (new, was below threshold)"
+                case .new(nil):
+                    return subject + "\(metric) \(entry.value) (new)"
+                }
+            }
+        }
+        guard !lines.isEmpty else { return nil }
+        return "Compared with baseline:\n" + lines.joined(separator: "\n") + "\n"
+    }
+
     private func formatBreakdownSection(
         result: ComplexityResult,
         options: OutputOptions
     ) -> String? {
         let blocks = result.functions.compactMap { function -> String? in
             guard let breakdown = function.contributions else { return nil }
-            return formatBreakdown(breakdown, of: function, options: options)
+            return formatBreakdown(
+                breakdown, of: function, in: result.filePath, options: options)
         }
         guard !blocks.isEmpty else { return nil }
         return "Contributions:\n" + blocks.joined(separator: "\n")
@@ -123,6 +171,7 @@ public class OutputFormatter {
     private func formatBreakdown(
         _ breakdown: ComplexityBreakdown,
         of function: FunctionComplexity,
+        in filePath: String,
         options: OutputOptions
     ) -> String {
         let threshold =
@@ -131,7 +180,7 @@ public class OutputFormatter {
             ?? options.threshold
         let reached =
             threshold.map {
-                function.exceedingMetrics(threshold: $0, among: options.gatedMetrics)
+                options.reportedMetrics(of: function, in: filePath, threshold: $0)
             } ?? []
 
         var lines = ["\(function.name) (line \(function.location.line))"]
@@ -161,7 +210,8 @@ public class OutputFormatter {
     private func formatContribution(_ contribution: ComplexityContribution) -> String {
         let position = "\(contribution.location.line):\(contribution.location.column)"
             .padding(toLength: 8, withPad: " ", startingAt: 0)
-        let construct = contribution.construct.rawValue.padding(toLength: 7, withPad: " ", startingAt: 0)
+        let construct = contribution.construct.rawValue.padding(
+            toLength: 7, withPad: " ", startingAt: 0)
         let nesting =
             (contribution.nesting ?? 0) > 0 ? " (nesting \(contribution.nesting ?? 0))" : ""
         return "    \(position) \(construct) +\(contribution.points)\(nesting)"
@@ -351,8 +401,10 @@ public class OutputFormatter {
 
     private func formatAsJSON(results: [ComplexityResult], options: OutputOptions) -> String {
         do {
-            let jsonData = try JSONEncoder().encode(["files": results])
-            return String(data: jsonData, encoding: .utf8) ?? "{}"
+            return try ComplexityReport(
+                toolVersion: SwiftComplexityVersion.current, files: results,
+                comparison: options.baselineComparison
+            ).encodedString()
         } catch {
             return "{\"error\": \"Failed to encode JSON: \(error.localizedDescription)\"}"
         }
@@ -363,6 +415,9 @@ public class OutputFormatter {
         xml += "<complexity-report>\n"
         for result in results {
             xml += xmlFileElement(result)
+        }
+        if let comparison = options.baselineComparison {
+            xml += xmlBaselineComparison(comparison)
         }
         xml += "</complexity-report>\n"
         return xml
@@ -390,6 +445,28 @@ public class OutputFormatter {
         }
 
         xml += "  </file>\n"
+        return xml
+    }
+
+    private func xmlBaselineComparison(_ comparison: BaselineComparison) -> String {
+        var xml = "  <baseline-comparison new=\"\(comparison.newCount)\" "
+        xml += "worsened=\"\(comparison.worsenedCount)\" "
+        xml += "tolerated=\"\(comparison.toleratedCount)\">\n"
+        for regression in comparison.regressions {
+            let function = regression.function
+            for entry in comparison.metricChanges(for: function, in: regression.filePath) {
+                xml += "    <regression file=\"\(xmlEscape(regression.filePath))\" "
+                xml += "name=\"\(xmlEscape(function.name))\" "
+                xml += "line=\"\(function.location.line)\" "
+                xml += "metric=\"\(entry.metric.rawValue)\" "
+                xml += "value=\"\(entry.value)\" "
+                if let previous = entry.change.previous {
+                    xml += "baseline-value=\"\(previous)\" "
+                }
+                xml += "kind=\"\(entry.change.kind)\"/>\n"
+            }
+        }
+        xml += "  </baseline-comparison>\n"
         return xml
     }
 
@@ -502,8 +579,7 @@ public class OutputFormatter {
                     ?? options.threshold
                 let threshold = resolved ?? 10
                 return createComplexityDiagnostic(
-                    for: function, in: result.filePath, threshold: threshold,
-                    metrics: options.gatedMetrics)
+                    for: function, in: result.filePath, threshold: threshold, options: options)
             }
         }
 
@@ -528,9 +604,9 @@ public class OutputFormatter {
         for function: FunctionComplexity,
         in filePath: String,
         threshold: Int,
-        metrics: Set<SuppressedMetric>
+        options: OutputOptions
     ) -> String? {
-        let exceeding = function.exceedingMetrics(threshold: threshold, among: metrics)
+        let exceeding = options.reportedMetrics(of: function, in: filePath, threshold: threshold)
         guard !exceeding.isEmpty else { return nil }
 
         let severity =
@@ -541,6 +617,20 @@ public class OutputFormatter {
 
         return
             "\(filePath):\(function.location.line):\(function.location.column): \(severity): \(message)"
+            + baselineNote(for: function, in: filePath, options: options)
+    }
+
+    private func baselineNote(
+        for function: FunctionComplexity, in filePath: String, options: OutputOptions
+    ) -> String {
+        guard let comparison = options.baselineComparison else { return "" }
+        let notes = comparison.metricChanges(for: function, in: filePath).map { entry in
+            guard let previous = entry.change.previous else {
+                return "\(entry.metric.rawValue) new"
+            }
+            return "\(entry.metric.rawValue) \(previous) → \(entry.value)"
+        }
+        return notes.isEmpty ? "" : " [baseline: \(notes.joined(separator: ", "))]"
     }
 
     /// Creates a cohesion diagnostic message

@@ -21,8 +21,23 @@ the section for the version being released into the GitHub release as
   measured as that other type. LCOM4 changes for such types. Index lookups
   are also faster on large projects.
 
+- `--format json` output changes in three ways. It gains a top-level
+  `toolVersion` next to `files`. Object keys are sorted. `suppressedMetrics`
+  is listed in name order. Before, key order and the order of
+  `suppressedMetrics` differed from run to run, so nothing could rely on them;
+  two reports of the same code are now byte-identical. The MCP tools return
+  the same JSON and change in the same way. A reader that looks up `files`
+  by key is unaffected.
+
 ### New features
 
+- `--baseline <report.json>` compares a run with an earlier `--format json`
+  report and fails only on violations that are new or worse than it, so a
+  threshold can be adopted on code that already has violations. Every output
+  format shows the recorded value next to each new or worsened metric. It
+  needs a threshold. A report written by 1.8.0 or earlier works as a baseline.
+  See `docs/user-guide/baseline.md` for the two ways to use it and for the
+  cases where the result can be wrong.
 - `--explain` lists the lines behind each complexity value: the construct, its
   position and the points it added, with the nesting part of cognitive points
   shown separately. Available in the `text`, `json` (`contributions`) and

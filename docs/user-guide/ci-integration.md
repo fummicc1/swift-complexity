@@ -97,6 +97,11 @@ already passes, or suppress the known functions with
   build needs `swift build --traits IndexStore`.
 - Per-type thresholds and inline suppression comments work in CI exactly as
   they do locally — see the [Usage Guide](usage.md) for details.
+- **The action fails on every function at or above the threshold**, including
+  ones a pull request did not touch. To fail only on violations a change adds
+  or makes worse, run the plain CLI with `--baseline`; the action has no input
+  for it yet. See
+  [Compare with the base branch in CI](baseline.md#compare-with-the-base-branch-in-ci).
 
 ## Without the Action (plain CLI)
 

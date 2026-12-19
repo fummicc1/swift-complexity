@@ -50,6 +50,7 @@ Structured data format for tool integration and programmatic processing.
 
 ```json
 {
+  "toolVersion": "string",
   "files": [
     {
       "filePath": "string",
@@ -177,6 +178,54 @@ With `--lcom4`, each file additionally carries `classCohesions` and
 these keys are absent when their analysis is disabled, keeping the schema
 backward compatible.
 
+`toolVersion` is the version that wrote the report (from 1.9.0). From the same
+version, object keys are sorted and `suppressedMetrics` is listed in name
+order, so two reports of the same code are byte-identical. The report is
+printed as a single line; the examples here are formatted for reading.
+
+With `--baseline`, `files` holds only the new and worsened functions and a
+top-level `baselineComparison` is added. `regressions` has one entry per
+metric, so a function with two changed metrics appears twice. `baselineValue`
+is absent when the function is not in the baseline. The example leaves out
+`files` and `toolVersion`. See [Comparing Against a Baseline](baseline.md).
+
+```json
+{
+  "baselineComparison": {
+    "newCount": 1,
+    "regressions": [
+      {
+        "enclosingTypeName": "Exporter",
+        "filePath": "/path/to/Sources/Exporter.swift",
+        "kind": "new",
+        "line": 2,
+        "metric": "cyclomatic",
+        "name": "export",
+        "signature": "func export(flags: [Bool])  -> Int",
+        "value": 16
+      },
+      {
+        "baselineValue": 18,
+        "enclosingTypeName": "Parser",
+        "filePath": "/path/to/Sources/Parser.swift",
+        "kind": "worsened",
+        "line": 2,
+        "metric": "cyclomatic",
+        "name": "parse",
+        "signature": "func parse(flags: [Bool])  -> Int",
+        "value": 23
+      }
+    ],
+    "toleratedCount": 1,
+    "worsenedCount": 1
+  }
+}
+```
+
+`kind` is `new` or `worsened`. The counts are per function: a function with
+any new metric counts as new, otherwise as worsened. `toleratedCount` is the
+number of functions that reach the threshold without being new or worse.
+
 ### Usage
 
 ```bash
@@ -253,6 +302,17 @@ With `--explain`, each `<function>` also contains a `<contributions>` element:
 ```
 
 `&&` appears as `construct="&amp;&amp;"`.
+
+With `--baseline`, the report ends with a `<baseline-comparison>` element
+holding the same counts and entries as the JSON `baselineComparison`.
+`baseline-value` is absent when the function is not in the baseline:
+
+```xml
+<baseline-comparison new="1" worsened="1" tolerated="1">
+  <regression file="/path/to/Sources/Exporter.swift" name="export" line="2" metric="cyclomatic" value="16" kind="new"/>
+  <regression file="/path/to/Sources/Parser.swift" name="parse" line="2" metric="cyclomatic" value="23" baseline-value="18" kind="worsened"/>
+</baseline-comparison>
+```
 
 ### Example Output
 
@@ -334,6 +394,15 @@ more an `error`.
 /path/to/Sources/MyFile.swift:89:1: warning: Function 'anotherFunction' has high complexity (Cyclomatic: 12, Cognitive: 18, Threshold: 10)
 ```
 
+With `--baseline`, only new and worsened functions produce a diagnostic, and
+the recorded values follow the message. The severity then depends only on the
+metrics that are new or worse:
+
+```text
+/path/to/Sources/Exporter.swift:2:5: warning: Function 'export' has high complexity (Cyclomatic: 16, Cognitive: 15, Threshold: 15) [baseline: cyclomatic new, cognitive new]
+/path/to/Sources/Parser.swift:2:5: warning: Function 'parse' has high complexity (Cyclomatic: 23, Cognitive: 22, Threshold: 15) [baseline: cyclomatic 18 → 23, cognitive 17 → 22]
+```
+
 ### Usage
 
 ```bash
@@ -371,6 +440,11 @@ exception: it is reported here but never changes the exit code.
 
 File paths are emitted relative to the current working directory, so run the
 tool from your repository root for GitHub-compatible URIs.
+
+With `--baseline`, complexity results are emitted only for new and worsened
+metrics, and the message names the recorded value: `(threshold: 15, baseline:
+18)`, or `(threshold: 15, not in baseline)`. LCOM4 and coupling results are
+unaffected.
 
 ### Example Output
 
