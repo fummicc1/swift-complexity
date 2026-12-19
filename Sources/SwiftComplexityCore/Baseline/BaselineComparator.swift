@@ -75,6 +75,11 @@ public enum BaselineComparator {
             typeName = function.enclosingTypeName
             signature = function.signature
         }
+
+        init(_ function: BaselineFile.Function) {
+            typeName = function.enclosingTypeName
+            signature = function.signature
+        }
     }
 
     /// The baseline value each current function is compared with, per metric.
@@ -86,7 +91,7 @@ public enum BaselineComparator {
     ) -> [Position: [SuppressedMetric: Int]] {
         var recorded: [Position: [SuppressedMetric: Int]] = [:]
         var movedCurrent: [Key: [Position]] = [:]
-        var movedBaseline: [Key: [FunctionComplexity]] = [:]
+        var movedBaseline: [Key: [BaselineFile.Function]] = [:]
 
         for (fileIndex, result) in current.enumerated() {
             let currentGroups = positionsByKey(result.functions, file: fileIndex)
@@ -148,7 +153,7 @@ public enum BaselineComparator {
     private static func pairByRank(
         _ positions: [Position],
         in functions: [FunctionComplexity],
-        with counterparts: [FunctionComplexity],
+        with counterparts: [BaselineFile.Function],
         into recorded: inout [Position: [SuppressedMetric: Int]]
     ) {
         for metric in BaselineComparison.metricOrder {
@@ -164,7 +169,7 @@ public enum BaselineComparator {
         }
     }
 
-    private static func values(of function: FunctionComplexity) -> [SuppressedMetric: Int] {
+    private static func values(of function: BaselineFile.Function) -> [SuppressedMetric: Int] {
         var values: [SuppressedMetric: Int] = [:]
         for metric in BaselineComparison.metricOrder {
             values[metric] = function.complexity(for: metric)

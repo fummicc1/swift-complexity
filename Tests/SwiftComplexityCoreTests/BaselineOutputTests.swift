@@ -57,7 +57,7 @@ struct BaselineOutputTests {
     ) -> OutputOptions {
         let comparison = BaselineComparator.compare(
             current: current,
-            baseline: BaselineFile(toolVersion: nil, files: recorded),
+            baseline: BaselineFile(toolVersion: nil, results: recorded),
             configuration: configuration, fallbackThreshold: nil)
         return OutputOptions(
             thresholdConfiguration: configuration,

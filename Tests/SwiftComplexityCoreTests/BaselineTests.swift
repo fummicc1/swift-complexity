@@ -111,7 +111,11 @@ struct BaselineFileTests {
 
         #expect(baseline.toolVersion == SwiftComplexityVersion.current)
         #expect(baseline.files.map(\.filePath) == ["/r/A.swift"])
-        #expect(baseline.files.first?.functions == [f(cyclomatic: 20, cognitive: 5)])
+        #expect(
+            baseline
+                == BaselineFile(
+                    toolVersion: SwiftComplexityVersion.current,
+                    results: [file("/r/A.swift", f(cyclomatic: 20, cognitive: 5))]))
     }
 
     @Test("A report written by 1.7.0 decodes without a version")
@@ -126,12 +130,15 @@ struct BaselineFileTests {
         #expect(baseline.toolVersion == nil)
         #expect(baseline.files.map(\.filePath) == ["/fixture/legacy_violations.swift"])
         let values = baseline.files.flatMap(\.functions).map {
-            [$0.name, String($0.cyclomaticComplexity), String($0.cognitiveComplexity)]
+            [$0.signature, String($0.cyclomaticComplexity), String($0.cognitiveComplexity)]
         }
         #expect(
             values == [
-                ["parse", "18", "17"], ["layout", "20", "19"], ["render", "16", "15"],
-                ["small", "3", "2"], ["tiny", "1", "0"],
+                ["func parse(_ input: Int)  -> Int", "18", "17"],
+                ["func layout(_ width: Int)  -> Int", "20", "19"],
+                ["func render(_ value: Int)  -> Int", "16", "15"],
+                ["func small(_ value: Int)  -> Int", "3", "2"],
+                ["func tiny()  -> Int", "1", "0"],
             ])
         #expect(baseline.files.first?.functions.first?.enclosingTypeName == "LegacyParser")
     }
@@ -147,8 +154,31 @@ struct BaselineFileTests {
 
         let function = try #require(baseline.files.first?.functions.first)
         #expect(function.enclosingTypeName == nil)
-        #expect(function.endLocation == nil)
         #expect(function.cyclomaticComplexity == 20)
+    }
+
+    @Test("Only the fields the comparison reads are required")
+    func fieldsOutsideTheComparison() throws {
+        let baseline = try decode(
+            """
+            {"files":[{"filePath":"/r/A.swift","functions":[\
+            {"signature":"func s()","cyclomaticComplexity":20,"cognitiveComplexity":5,\
+            "location":"somewhere"}]}]}
+            """)
+
+        #expect(
+            baseline
+                == BaselineFile(
+                    toolVersion: nil,
+                    files: [
+                        .init(
+                            filePath: "/r/A.swift",
+                            functions: [
+                                .init(
+                                    signature: "func s()", enclosingTypeName: nil,
+                                    cyclomaticComplexity: 20, cognitiveComplexity: 5)
+                            ])
+                    ]))
     }
 
     @Test("Unknown keys are ignored")
@@ -166,6 +196,7 @@ struct BaselineFileTests {
             "{}",
             #"{"version":"2.1.0","runs":[{"results":[]}]}"#,
             #"{"files":"nope"}"#,
+            #"{"files":[{"filePath":"/r/A.swift","functions":[{"signature":"func s()"}]}]}"#,
             "[]",
             "",
         ])
@@ -196,7 +227,7 @@ private func compare(
 ) -> BaselineComparison {
     BaselineComparator.compare(
         current: current,
-        baseline: BaselineFile(toolVersion: baselineVersion, files: recorded),
+        baseline: BaselineFile(toolVersion: baselineVersion, results: recorded),
         configuration: configuration,
         fallbackThreshold: threshold,
         metrics: metrics)
@@ -721,7 +752,7 @@ struct BaselineScaleTests {
         }
 
         let comparison = BaselineComparator.compare(
-            current: current, baseline: BaselineFile(toolVersion: nil, files: recorded),
+            current: current, baseline: BaselineFile(toolVersion: nil, results: recorded),
             fallbackThreshold: 15)
 
         #expect(comparison.toleratedCount == 100_000)
