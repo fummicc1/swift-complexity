@@ -37,4 +37,18 @@ import Testing
         return store
     }
 
+    /// Indexes the named fixtures into a fresh temporary directory, removed afterwards.
+    func withIndexStore(
+        ofFixtures names: [String],
+        _ test: (_ sources: [URL], _ store: URL) async throws -> Void
+    ) async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("swift-complexity-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let sources = try names.map(fixtureURL)
+        try await test(sources, try buildIndexStore(of: sources, in: directory))
+    }
+
 #endif

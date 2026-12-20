@@ -1,6 +1,5 @@
 // LCOM4 fixture for SemanticLCOMExtensionTests, indexed with
-// lcom4_extension_cross_file.swift. Explicit inits: an implicit one
-// counts as an extra isolated method.
+// lcom4_extension_cross_file.swift.
 // methodCount: instance methods and inits from the body and every extension.
 // propertyCount: stored properties only (extensions cannot add any).
 

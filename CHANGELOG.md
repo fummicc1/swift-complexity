@@ -20,6 +20,19 @@ the section for the version being released into the GitHub release as
   such as a nested `State` or a same-named class in another module, was
   measured as that other type. LCOM4 changes for such types. Index lookups
   are also faster on large projects.
+- The `Methods` column of the LCOM4 table, and `methodCount` in JSON and XML,
+  now include instance methods and initializers declared in extensions, in
+  any file. Previously only the type body was counted, so a type could show
+  fewer methods than its LCOM4 graph had. The number goes up for types that
+  keep methods in extensions. Without an index, only the body is counted.
+- LCOM4 no longer counts methods that the compiler or a macro generates, such
+  as a struct's memberwise initializer or the `access` and `withMutation`
+  methods of an `@Observable` class. Each one formed a group of its own, so
+  LCOM4 came out too high. A struct with no written `init` whose methods all
+  share one property reported 2 or 3, and an `@Observable` class of the same
+  shape reported 4; both now report 1. LCOM4 goes down for such types, and
+  the `xcode` and `sarif` formats stop flagging the ones that drop below 3.
+  Methods written in source are counted as before.
 - `--format json` output changes in three ways. It gains a top-level
   `toolVersion` next to `files`. Object keys are sorted. `suppressedMetrics`
   is listed in name order. Before, key order and the order of
