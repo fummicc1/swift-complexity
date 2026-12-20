@@ -20,7 +20,6 @@ the section for the version being released into the GitHub release as
   such as a nested `State` or a same-named class in another module, was
   measured as that other type. LCOM4 changes for such types. Index lookups
   are also faster on large projects.
-
 - `--format json` output changes in three ways. It gains a top-level
   `toolVersion` next to `files`. Object keys are sorted. `suppressedMetrics`
   is listed in name order. Before, key order and the order of
