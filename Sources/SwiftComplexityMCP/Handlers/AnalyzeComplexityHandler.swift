@@ -82,7 +82,8 @@ enum AnalyzeComplexityHandler {
                 analyzer = try ComplexityAnalyzer(
                     indexStorePath: URL(fileURLWithPath: indexStorePath),
                     toolchainPath: toolchainURL,
-                    recordsContributions: explain
+                    recordsContributions: explain,
+                    excludePatterns: exclude
                 )
             } else {
                 analyzer = try ComplexityAnalyzer(recordsContributions: explain)

@@ -198,7 +198,7 @@ See the [Usage Guide](docs/user-guide/usage.md#per-type-complexity-thresholds) f
 
 - **LCOM4 (Lack of Cohesion of Methods)**: Measures class cohesion by analyzing method-property relationships
   - **Connected Components**: Counts independent groups of related methods
-  - **Extensions**: Methods declared in extensions of the type, in any file, count as its methods
+  - **Extensions**: Methods declared in extensions of the type, in any file and any module of the index, count as its methods. An extension in a file that `--exclude` matches does not count, even when it is not among the analyzed paths: the index also holds code you did not analyze, such as test helpers whenever tests were built (e.g. `--exclude '/Tests/'`)
   - **Generated members**: Methods that the compiler or a macro generates (a memberwise initializer, the methods `@Observable` adds) are not counted
   - **Accessors**: The accessors written on a property (`get`, `set`, `willSet`, `didSet`), `lazy` initializers and subscripts link the methods that share state through them, but are not counted as groups. A computed property that no method uses still links the methods whose properties it reads
   - **Semantic Analysis**: Property accesses and method calls are resolved through IndexStoreDB, so both `self.property` and `property` are detected. A type that is missing from the index falls back to a syntax-only estimate, which reads method bodies only
