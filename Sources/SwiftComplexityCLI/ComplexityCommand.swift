@@ -385,7 +385,8 @@ public struct ComplexityCommand: AsyncParsableCommand {
             indexStorePath: URL(fileURLWithPath: indexStorePath),
             toolchainPath: toolchainURL,
             lcom4Enabled: lcom4,
-            recordsContributions: explain
+            recordsContributions: explain,
+            excludePatterns: exclude
         )
     }
 

@@ -243,11 +243,8 @@ public actor FileProcessor: FileProcessing {
     private func filterFiles(_ files: [String], excludePatterns: [String]) -> [String] {
         guard !excludePatterns.isEmpty else { return files }
 
-        return files.filter { filePath in
-            !excludePatterns.contains { pattern in
-                filePath.range(of: pattern, options: .regularExpression) != nil
-            }
-        }
+        let exclusion = PathExclusion(patterns: excludePatterns)
+        return files.filter { !exclusion.excludes($0) }
     }
 
     private func processFile(
