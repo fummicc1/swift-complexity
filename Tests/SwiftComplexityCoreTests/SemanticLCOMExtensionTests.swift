@@ -38,7 +38,9 @@ import Testing
             }
         }
 
-        /// The reported counts must describe the same members LCOM4 uses.
+        /// Extension methods must show up in the reported method count.
+        /// The body is counted from syntax, so the count can still differ from
+        /// LCOM4's method set (`deinit`, `class func`, methods inside `#if`).
         /// Expected values: see Fixtures/lcom4_extension_types.swift.
         @Test(
             "Member counts include extension methods",
