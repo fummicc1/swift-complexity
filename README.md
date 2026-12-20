@@ -14,6 +14,7 @@ A command-line tool to analyze Swift code complexity and quality metrics using s
 - **Per-Type Thresholds**: Assign different thresholds to types by name (prefix/suffix) via a `.swift-complexity.yml` config — e.g. stricter limits for `*Repository`, looser for `*UseCase`
 - **Inline Suppression**: Exempt a specific function or type from threshold checks with a `// swift-complexity:disable` comment, optionally scoped to `cyclomatic`, `cognitive`, `lcom4`, or `coupling`
 - **Exit Code Integration**: Exits with code 1 when a function reaches its complexity threshold, so a CI job can gate on it
+- **Baseline Comparison**: With `--baseline`, fail only on violations that are new or worse than an earlier report, so a threshold can be adopted on existing code
 - **Multiple Output Formats**: Text, JSON, XML, Xcode diagnostics, and SARIF output for different use cases
 - **Flexible Analysis**: Single files, directories, or recursive directory analysis
 - **Swift Syntax Based**: Parses source with `swift-syntax`, the Swift project's parser library
@@ -63,6 +64,10 @@ swift run SwiftComplexityCLI Sources --format json --recursive
 
 # List the lines behind each value (text, json and xml formats)
 swift run SwiftComplexityCLI Sources --threshold 10 --explain
+
+# Fail only on violations that are new or worse than an earlier report
+swift run SwiftComplexityCLI Sources --recursive --format json > baseline.json
+swift run SwiftComplexityCLI Sources --recursive --threshold 10 --baseline baseline.json
 
 # Xcode diagnostics format (for IDE integration)
 swift run SwiftComplexityCLI Sources --format xcode --threshold 15
@@ -210,6 +215,7 @@ See the [Usage Guide](docs/user-guide/usage.md#per-type-complexity-thresholds) f
 - **[Complexity Metrics](docs/user-guide/complexity-metrics.md)**: Detailed metric explanations and examples
 - **[Output Formats](docs/user-guide/output-formats.md)**: Text, JSON, XML, Xcode diagnostics, and SARIF format specifications
 - **[CRAP Score](docs/user-guide/crap-score.md)**: Combine complexity with xccov or llvm-cov coverage per function
+- **[Comparing Against a Baseline](docs/user-guide/baseline.md)**: Fail only on violations that are new or worse than an earlier report
 - **[CI Integration](docs/user-guide/ci-integration.md)**: GitHub Action and Code Scanning setup
 - **[Development Guide](docs/development/DEVELOPMENT.md)**: Setup for contributors
 - **[Debug Website](debug-website/)**: Web-based interactive analyzer for the syntax-only metrics (setup, API, and scope)
