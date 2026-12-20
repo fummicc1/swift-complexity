@@ -114,8 +114,9 @@ compared with the improved value.
 ### Compare with the base branch in CI
 
 Create the baseline from the base branch in the same job. Nothing is
-committed, and the baseline always describes the code the pull request
-started from.
+committed, and the baseline describes the base branch as it is when the job
+runs. `actions/checkout` checks out the pull request merged into that branch,
+so the two differ only by the pull request's changes.
 
 ```yaml
 on: pull_request
