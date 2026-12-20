@@ -104,12 +104,14 @@
     actor SemanticLCOMCalculator {
         private let indexStoreDB: IndexStoreDB
         private let indexStorePath: URL
+        private let exclusion: PathExclusion
 
         /// Initialize with an already opened index store, shared with other
         /// index-backed calculators so the database is populated only once.
-        init(indexStore: SharedIndexStore) {
+        init(indexStore: SharedIndexStore, exclusion: PathExclusion = PathExclusion()) {
             self.indexStoreDB = indexStore.database
             self.indexStorePath = indexStore.storePath
+            self.exclusion = exclusion
         }
 
         /// Initialize with explicit IndexStore path
@@ -118,11 +120,16 @@
         ///   - toolchainPath: Optional Swift toolchain path (e.g., /path/to/toolchain/usr).
         ///                    On macOS, if nil, Xcode toolchain is auto-detected.
         ///                    On Linux, this is required.
-        init(indexStorePath: URL, toolchainPath: URL? = nil) throws {
+        init(
+            indexStorePath: URL,
+            toolchainPath: URL? = nil,
+            exclusion: PathExclusion = PathExclusion()
+        ) throws {
             let store = try IndexStoreService.open(
                 indexStorePath: indexStorePath, toolchainPath: toolchainPath)
             self.indexStoreDB = store.database
             self.indexStorePath = store.storePath
+            self.exclusion = exclusion
         }
 
         /// Calculates LCOM4 value for Nominal Type (class/struct/actor)
@@ -186,7 +193,7 @@
         }
 
         /// Counts instance methods and initializers declared in the type's
-        /// extensions, in any file. Callers count the type body from syntax;
+        /// extensions, in any non-excluded file. Callers count the type body from syntax;
         /// this adds what syntax cannot see. Static methods, computed
         /// properties and compiler-generated members are not counted.
         func countExtensionMethods(
@@ -220,7 +227,8 @@
             }?.symbol.usr
         }
 
-        /// Finds the extensions of a type, in any file of the index.
+        /// Finds the extensions of a type in any module of the index, skipping
+        /// excluded files: the index also holds test bundles' helpers.
         ///
         /// The reference to `Foo` in `extension Foo` carries an `extendedBy`
         /// relation pointing at the extension symbol.
@@ -229,6 +237,9 @@
             var seen: Set<String> = []
 
             indexStoreDB.forEachSymbolOccurrence(byUSR: typeUSR, roles: .reference) { occurrence in
+                if exclusion.excludes(occurrence.location.path) {
+                    return true  // Continue search
+                }
                 for relation in occurrence.relations where relation.roles.contains(.extendedBy) {
                     if seen.insert(relation.symbol.usr).inserted {
                         extensionUSRs.append(relation.symbol.usr)

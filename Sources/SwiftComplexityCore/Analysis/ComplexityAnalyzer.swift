@@ -33,9 +33,10 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
     ///     fields stay absent from their output.
     ///   - recordsContributions: Whether each function carries the constructs
     ///     behind its complexity values (`FunctionComplexity.contributions`).
+    ///   - excludePatterns: `--exclude` patterns; extensions in matching files skip LCOM4.
     public init(
         indexStorePath: URL? = nil, toolchainPath: URL? = nil, lcom4Enabled: Bool = true,
-        recordsContributions: Bool = false
+        recordsContributions: Bool = false, excludePatterns: [String] = []
     ) throws {
         self.recordsContributions = recordsContributions
         self.cyclomaticCalculator = CyclomaticComplexityCalculator(viewMode: .sourceAccurate)
@@ -50,7 +51,11 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                     indexStorePath: indexStorePath, toolchainPath: toolchainPath)
                 self.sharedIndexStore = store
                 self.lcomCalculator =
-                    lcom4Enabled ? SemanticLCOMCalculator(indexStore: store) : nil
+                    lcom4Enabled
+                    ? SemanticLCOMCalculator(
+                        indexStore: store, exclusion: PathExclusion(patterns: excludePatterns)
+                    )
+                    : nil
                 self.enableLCOM4 = lcom4Enabled
             #else
                 throw IndexStoreError.unavailableInThisBuild
