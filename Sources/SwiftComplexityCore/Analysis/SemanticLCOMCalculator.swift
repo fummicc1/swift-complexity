@@ -152,7 +152,8 @@
             if methods.count == 1 { return properties.isEmpty ? 0 : 1 }
             if properties.isEmpty { return 0 }
 
-            // 3. Detect properties accessed by each method
+            // 3. Detect properties accessed by each method.
+            // Methods are keyed by USR: overloads share a name.
             var methodToProperties: [String: Set<String>] = [:]
 
             for method in methods {
@@ -160,7 +161,7 @@
                     methodUSR: method.symbol.usr,
                     properties: properties
                 )
-                methodToProperties[method.symbol.name] = accessedProperties
+                methodToProperties[method.symbol.usr] = accessedProperties
             }
 
             // 4. Detect method call relationships
@@ -172,13 +173,13 @@
                     allMethods: methods
                 )
                 for called in calledMethods {
-                    methodCalls.append((method.symbol.name, called))
+                    methodCalls.append((method.symbol.usr, called))
                 }
             }
 
             // 5. Calculate connected components using Union-Find
             return calculateConnectedComponents(
-                methods: methods.map(\.symbol.name),
+                methods: methods.map(\.symbol.usr),
                 methodToProperties: methodToProperties,
                 methodCalls: methodCalls
             )
@@ -329,7 +330,7 @@
                 }
 
                 if isCalled {
-                    calledMethods.insert(targetMethod.symbol.name)
+                    calledMethods.insert(targetMethod.symbol.usr)
                 }
             }
 
