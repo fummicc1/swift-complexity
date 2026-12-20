@@ -15,6 +15,11 @@ the section for the version being released into the GitHub release as
   methods that share no property or call with the rest of the type form a new
   group. The `xcode` and `sarif` formats flag an LCOM4 of 3 or more, so they
   may report types they did not report before. The exit code does not change.
+- LCOM4 now finds each type in the index by where it is declared, not by its
+  name. Previously a type that shared its name with another indexed type,
+  such as a nested `State` or a same-named class in another module, was
+  measured as that other type. LCOM4 changes for such types. Index lookups
+  are also faster on large projects.
 
 - `--format json` output changes in three ways. It gains a top-level
   `toolVersion` next to `files`. Object keys are sorted. `suppressedMetrics`
