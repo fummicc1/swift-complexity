@@ -33,6 +33,12 @@ the section for the version being released into the GitHub release as
   shape reported 4; both now report 1. LCOM4 goes down for such types, and
   the `xcode` and `sarif` formats stop flagging the ones that drop below 3.
   Methods written in source are counted as before.
+- LCOM4 now keeps overloads apart. Methods or initializers that share a name
+  and argument labels, such as `f(_: Int)` and `f(_: String)`, were treated as
+  one method, so groups that only an overload pair seemed to connect were
+  merged and LCOM4 came out too low. LCOM4 can go up for types with such
+  overloads. This applies when the type is found in the index; the
+  syntax-only fallback still matches methods by name.
 - `--format json` output changes in three ways. It gains a top-level
   `toolVersion` next to `files`. Object keys are sorted. `suppressedMetrics`
   is listed in name order. Before, key order and the order of
