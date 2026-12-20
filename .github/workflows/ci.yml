@@ -305,15 +305,18 @@ jobs:
 
       - name: Check code formatting
         if: runner.os == 'macOS'
+        # With no subcommand, swift-format prints the formatted source and exits 0
+        # for any input, and plain `lint` exits 0 on findings; only `lint --strict`
+        # fails. Fixtures are skipped because the tests analyze their code as written.
         run: |
-          swift-format --configuration .swift-format --recursive Sources Tests
+          find Sources Tests -name '*.swift' -not -path '*/Fixtures/*' -print0 \
+            | xargs -0 swift-format lint --strict --configuration .swift-format
 
       - name: Lint documentation
         uses: DavidAnson/markdownlint-cli2-action@v16
         with:
           globs: "**/*.md"
           config: ".markdownlint.yml"
-        continue-on-error: true
 
   complexity-analysis:
     name: Self Complexity Analysis

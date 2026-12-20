@@ -136,32 +136,11 @@ jobs:
           brew install swift-format
 
       - name: Check formatting compliance
+        # Same command as the Code Quality job in ci.yml; see the note there.
         run: |
-          if ! swift-format --configuration .swift-format --recursive Sources Tests; then
-            echo "❌ Code formatting issues found. Run 'swift-format --configuration .swift-format --recursive Sources Tests --in-place' to fix."
+          if ! find Sources Tests -name '*.swift' -not -path '*/Fixtures/*' -print0 \
+            | xargs -0 swift-format lint --strict --configuration .swift-format; then
+            echo "❌ Code formatting issues found. Run 'swift-format -ri Sources Tests' to fix what can be fixed automatically."
             exit 1
           fi
           echo "✅ Code formatting is compliant"
-
-      - name: Run self-complexity analysis
-        run: |
-          # Build the tool first
-          swift build --configuration release
-
-          # Run complexity analysis on changed Swift files only
-          CHANGED_SWIFT_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- '*.swift' | grep -v Test | head -10)
-
-          if [ ! -z "$CHANGED_SWIFT_FILES" ]; then
-            echo "Analyzing complexity of changed files:"
-            echo "$CHANGED_SWIFT_FILES"
-            
-            # Run analysis on each changed file
-            for file in $CHANGED_SWIFT_FILES; do
-              if [ -f "$file" ]; then
-                echo "Analyzing: $file"
-                swift run SwiftComplexityCLI "$file" --threshold 20 --format json || true
-              fi
-            done
-          else
-            echo "No Swift source files changed in this PR"
-          fi

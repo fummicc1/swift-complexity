@@ -25,7 +25,8 @@ class CyclomaticComplexityCalculator: FunctionBodyVisitor {
         return scored
     }
 
-    private func add(_ points: Int, _ construct: ComplexityConstruct, at node: some SyntaxProtocol) {
+    private func add(_ points: Int, _ construct: ComplexityConstruct, at node: some SyntaxProtocol)
+    {
         scored.append(
             ScoredConstruct(
                 construct: construct, points: points, nesting: nil,
