@@ -305,9 +305,9 @@ jobs:
 
       - name: Check code formatting
         if: runner.os == 'macOS'
-        # Without `lint --strict`, swift-format prints the formatted source and
-        # exits 0 whatever the input. Fixtures are analysis inputs whose shape
-        # is the point, so lint-only rules do not apply to them.
+        # With no subcommand, swift-format prints the formatted source and exits 0
+        # for any input, and plain `lint` exits 0 on findings; only `lint --strict`
+        # fails. Fixtures are skipped because the tests analyze their code as written.
         run: |
           find Sources Tests -name '*.swift' -not -path '*/Fixtures/*' -print0 \
             | xargs -0 swift-format lint --strict --configuration .swift-format
