@@ -44,9 +44,45 @@ struct CallToTypeOverloads {
     func run() { step(1) }
 }
 
-// Expected LCOM4: 1. Trailing closure breaks the label match; links by name.
+// Expected LCOM4: 1. The trailing closure fills `completion`, which the call does not label.
 struct CallWithTrailingClosure {
     var p = 0
     func notify(_ value: Int, completion: () -> Void) { _ = p }
     func run() { notify(1) {} }
+}
+
+// Expected LCOM4: 1. `f(1) {}` is `f(_:done:)`, and `run` shares `p` with `f(_:)`.
+// Matched on the written labels alone, the call picks `f(_:)` and gives 2.
+struct TrailingClosureOverloads {
+    var p = 0
+    var q = 0
+    func f(_ value: Int) { _ = p }
+    func f(_ value: Int, done: () -> Void) { _ = q }
+    func run() {
+        _ = p
+        f(1) {}
+    }
+}
+
+// Expected LCOM4: 1. The call has two trailing closures, so it is
+// `f(_:done:failed:)`, and `run` shares `p` with `f(_:done:)`.
+// Picking `f(_:done:)` instead gives 2.
+struct SeveralTrailingClosures {
+    var p = 0
+    var q = 0
+    func f(_ value: Int, done: () -> Void) { _ = p }
+    func f(_ value: Int, done: () -> Void, failed: () -> Void) { _ = q }
+    func run() {
+        _ = p
+        f(1) {
+        } failed: {
+        }
+    }
+}
+
+// Expected LCOM4: 1. The call leaves out `retries`, so no labels match; links by name.
+struct CallWithDefaultArgument {
+    var p = 0
+    func notify(_ value: Int, retries: Int = 3) { _ = p }
+    func run() { notify(1) }
 }

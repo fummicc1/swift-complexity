@@ -35,6 +35,9 @@ import Testing
                         "CallPicksOverloadByLabels": 2,
                         "CallToTypeOverloads": 1,
                         "CallWithTrailingClosure": 1,
+                        "TrailingClosureOverloads": 1,
+                        "SeveralTrailingClosures": 1,
+                        "CallWithDefaultArgument": 1,
                     ]
                 )
             }
