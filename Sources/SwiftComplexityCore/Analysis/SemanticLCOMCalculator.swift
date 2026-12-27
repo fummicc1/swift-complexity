@@ -383,7 +383,7 @@
             let methodCalls = extractMethodCallsFromSyntax(methods: methods)
 
             return calculateConnectedComponents(
-                methods: methods.map(\.name),
+                methods: methods.map(\.id),
                 methodToProperties: methodToProperties,
                 methodCalls: methodCalls
             )
@@ -391,12 +391,12 @@
 
         private func extractMembersFromSyntax(
             _ members: MemberBlockItemListSyntax
-        ) -> (methods: [(name: String, body: CodeBlockSyntax?)], properties: [String]) {
-            var methods: [(name: String, body: CodeBlockSyntax?)] = []
+        ) -> (methods: [SyntaxMethod], properties: [String]) {
+            var methods: [SyntaxMethod] = []
             var properties: [String] = []
 
             for member in members {
-                if let method = extractMethod(from: member.decl) {
+                if let method = extractMethod(from: member.decl, id: String(methods.count)) {
                     methods.append(method)
                 }
                 properties.append(contentsOf: extractStoredProperties(from: member.decl))
@@ -411,17 +411,29 @@
         }
 
         /// Extracts method (function, init, deinit) from DeclSyntax
-        private func extractMethod(from decl: DeclSyntax) -> (name: String, body: CodeBlockSyntax?)?
-        {
+        private func extractMethod(from decl: DeclSyntax, id: String) -> SyntaxMethod? {
             if let functionDecl = decl.as(FunctionDeclSyntax.self) {
                 guard !isStatic(functionDecl.modifiers) else { return nil }
-                return (name: functionDecl.name.text, body: functionDecl.body)
+                return SyntaxMethod(
+                    id: id,
+                    baseName: functionDecl.name.text,
+                    labels: labels(of: functionDecl.signature.parameterClause),
+                    body: functionDecl.body
+                )
             } else if let initDecl = decl.as(InitializerDeclSyntax.self) {
-                return (name: "init", body: initDecl.body)
+                return SyntaxMethod(
+                    id: id, baseName: "init",
+                    labels: labels(of: initDecl.signature.parameterClause),
+                    body: initDecl.body
+                )
             } else if let deinitDecl = decl.as(DeinitializerDeclSyntax.self) {
-                return (name: "deinit", body: deinitDecl.body)
+                return SyntaxMethod(id: id, baseName: "deinit", labels: [], body: deinitDecl.body)
             }
             return nil
+        }
+
+        private func labels(of clause: FunctionParameterClauseSyntax) -> [String] {
+            clause.parameters.map(\.firstName.text)
         }
 
         /// Extracts stored properties from DeclSyntax
@@ -439,7 +451,7 @@
         }
 
         private func extractPropertyAccessFromSyntax(
-            methods: [(name: String, body: CodeBlockSyntax?)],
+            methods: [SyntaxMethod],
             properties: [String]
         ) -> [String: Set<String>] {
             var methodToProperties: [String: Set<String>] = [:]
@@ -452,26 +464,25 @@
                 visitor.walk(body)
                 accessedProperties.formUnion(visitor.accessedProperties)
 
-                methodToProperties[method.name] = accessedProperties
+                methodToProperties[method.id] = accessedProperties
             }
 
             return methodToProperties
         }
 
         private func extractMethodCallsFromSyntax(
-            methods: [(name: String, body: CodeBlockSyntax?)]
+            methods: [SyntaxMethod]
         ) -> [(String, String)] {
             var methodCalls: [(String, String)] = []
-            let methodNames = Set(methods.map(\.name))
 
             for method in methods {
                 guard let body = method.body else { continue }
 
-                let visitor = MethodCallVisitor(methodNames: methodNames)
+                let visitor = MethodCallVisitor(methods: methods)
                 visitor.walk(body)
 
                 for calledMethod in visitor.calledMethods {
-                    methodCalls.append((method.name, calledMethod))
+                    methodCalls.append((method.id, calledMethod))
                 }
             }
 
@@ -481,6 +492,15 @@
     }
 
     // MARK: - Syntax Visitors (Fallback)
+
+    /// Method found by syntax. Overloads share `baseName`, so the graph uses `id`.
+    private struct SyntaxMethod {
+        let id: String
+        let baseName: String
+        /// Argument labels, `_` for an unlabeled parameter.
+        let labels: [String]
+        let body: CodeBlockSyntax?
+    }
 
     /// Visitor for detecting property access
     private class PropertyAccessVisitor: SyntaxVisitor {
@@ -514,27 +534,31 @@
     }
 
     /// Visitor for detecting method calls
+    /// Collects ids of called methods: those matching name and labels, else all
+    /// matching name. Overloads differing only by type cannot be told apart.
     private class MethodCallVisitor: SyntaxVisitor {
-        let methodNames: Set<String>
+        let methods: [SyntaxMethod]
         var calledMethods: Set<String> = []
 
-        init(methodNames: Set<String>) {
-            self.methodNames = methodNames
+        init(methods: [SyntaxMethod]) {
+            self.methods = methods
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            let baseName: String
             if let memberAccess = node.calledExpression.as(MemberAccessExprSyntax.self) {
-                let methodName = memberAccess.declName.baseName.text
-                if methodNames.contains(methodName) {
-                    calledMethods.insert(methodName)
-                }
+                baseName = memberAccess.declName.baseName.text
             } else if let declRef = node.calledExpression.as(DeclReferenceExprSyntax.self) {
-                let methodName = declRef.baseName.text
-                if methodNames.contains(methodName) {
-                    calledMethods.insert(methodName)
-                }
+                baseName = declRef.baseName.text
+            } else {
+                return .visitChildren
             }
+
+            let candidates = methods.filter { $0.baseName == baseName }
+            let labels = node.arguments.map { $0.label?.text ?? "_" }
+            let exact = candidates.filter { $0.labels == labels }
+            calledMethods.formUnion((exact.isEmpty ? candidates : exact).map(\.id))
             return .visitChildren
         }
     }
