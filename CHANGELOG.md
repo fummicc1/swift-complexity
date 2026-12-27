@@ -8,6 +8,14 @@ the section for the version being released into the GitHub release as
 
 ### Behavior changes
 
+- LCOM4 now keeps overloads apart when a type is missing from the index and
+  falls back to syntax. Methods with the same base name, such as
+  `save(id:)` and `save(name:)` or `load(_: Int)` and `load(_: String)`, and
+  all of a type's initializers were treated as one method, so LCOM4 came out
+  too low. A call now links to the methods whose argument labels it matches.
+  Syntax cannot tell overloads apart by parameter type, so a call such as
+  `load(1)` still links to every `load(_:)`; the index path resolves it
+  exactly. LCOM4 can go up for such types when they are not indexed.
 - LCOM4 now reads the accessors written on a type's properties: `get`, `set`,
   `willSet`, `didSet`, the initializer of a `lazy var`, and subscripts.
   Previously only method bodies were read, so two methods that reached the
