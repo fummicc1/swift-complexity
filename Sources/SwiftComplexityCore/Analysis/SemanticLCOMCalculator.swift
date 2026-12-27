@@ -556,10 +556,23 @@
             }
 
             let candidates = methods.filter { $0.baseName == baseName }
-            let labels = node.arguments.map { $0.label?.text ?? "_" }
-            let exact = candidates.filter { $0.labels == labels }
+            let exact = candidates.filter { Self.labels(of: $0, match: node) }
             calledMethods.formUnion((exact.isEmpty ? candidates : exact).map(\.id))
             return .visitChildren
+        }
+
+        /// A trailing closure is an argument too. The first one is written
+        /// without a label, so only its position can be compared.
+        private static func labels(
+            of method: SyntaxMethod, match call: FunctionCallExprSyntax
+        ) -> Bool {
+            let written = call.arguments.map { $0.label?.text ?? "_" }
+            guard call.trailingClosure != nil else { return method.labels == written }
+
+            let laterClosures = call.additionalTrailingClosures.map(\.label.text)
+            return method.labels.count == written.count + 1 + laterClosures.count
+                && method.labels.starts(with: written)
+                && method.labels.suffix(laterClosures.count).elementsEqual(laterClosures)
         }
     }
 #endif
