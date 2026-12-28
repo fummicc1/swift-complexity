@@ -126,17 +126,21 @@
         }
 
         /// Calculates LCOM4 value for Nominal Type (class/struct/actor)
+        ///
+        /// Methods, instance properties and the accessors written on those
+        /// properties are nodes. A node is linked to each property its body
+        /// references and each method it calls, and an accessor to its
+        /// property. LCOM4 is the number of groups that hold a method.
         /// - Parameter filePath: File `detectedType` was parsed from; the type is looked up there.
         func calculate(for detectedType: DetectedNominal, in filePath: String) async throws -> Int {
-            // 1. Get USR from DetectedNominal
             guard let classUSR = findUSR(of: detectedType, in: filePath) else {
                 // Fall back to basic syntax analysis if symbol not found
                 return calculateFromSyntax(for: detectedType)
             }
 
-            // 2. Get members (methods and properties). Members declared in an
-            // extension are children of the extension symbol, not of the type,
-            // so each extension's members are gathered on top of the body's.
+            // Members declared in an extension are children of the extension
+            // symbol, not of the type, so each extension's members are
+            // gathered on top of the body's.
             var members = try await queryMembers(of: classUSR)
             for extensionUSR in findExtensionUSRs(of: classUSR) {
                 members += try await queryMembers(of: extensionUSR)
@@ -144,45 +148,39 @@
 
             // Compiler- and macro-generated methods (memberwise init, `@Observable`'s
             // `access`) are in the index only: each would form a group of its own.
-            let methods = members.filter { $0.isMethodOrInit && !$0.isImplicit }
-            let properties = members.filter { $0.symbol.kind == .instanceProperty }
+            // Keyed by USR: overloads, of methods and of subscripts, share a name.
+            let methods = Set(
+                members.filter { $0.isMethodOrInit && !$0.isImplicit }.map(\.symbol.usr))
+            let properties = Set(
+                members.filter { $0.symbol.kind == .instanceProperty }.map(\.symbol.usr))
 
-            // Early returns
             if methods.isEmpty { return 0 }
             if methods.count == 1 { return properties.isEmpty ? 0 : 1 }
             if properties.isEmpty { return 0 }
 
-            // 3. Detect properties accessed by each method.
-            // Methods are keyed by USR: overloads share a name.
-            var methodToProperties: [String: Set<String>] = [:]
+            let accessorOwners = findWrittenAccessors(of: properties)
+            let nodes = methods.union(properties).union(accessorOwners.keys)
+            let unionFind = UnionFind(elements: Array(nodes))
 
-            for method in methods {
-                let accessedProperties = try await findAccessedProperties(
-                    methodUSR: method.symbol.usr,
-                    properties: properties
-                )
-                methodToProperties[method.symbol.usr] = accessedProperties
+            for (accessor, property) in accessorOwners {
+                unionFind.union(accessor, property)
             }
-
-            // 4. Detect method call relationships
-            var methodCalls: [(String, String)] = []
-
+            // A property can be the container: the index puts a `lazy`
+            // initializer's references in the property, not in an accessor.
+            for property in properties {
+                for container in findContainers(of: property, roles: .reference, among: nodes) {
+                    unionFind.union(container, property)
+                }
+            }
             for method in methods {
-                let calledMethods = try await findCalledMethods(
-                    methodUSR: method.symbol.usr,
-                    allMethods: methods
-                )
-                for called in calledMethods {
-                    methodCalls.append((method.symbol.usr, called))
+                for container in findContainers(of: method, roles: .call, among: nodes) {
+                    unionFind.union(container, method)
                 }
             }
 
-            // 5. Calculate connected components using Union-Find
-            return calculateConnectedComponents(
-                methods: methods.map(\.symbol.usr),
-                methodToProperties: methodToProperties,
-                methodCalls: methodCalls
-            )
+            // Counting methods only: an accessor that touches no state
+            // (`var title: String { "t" }`) is not a group of its own.
+            return Set(methods.map { unionFind.find($0) }).count
         }
 
         /// Counts instance methods and initializers declared in the type's
@@ -259,82 +257,43 @@
             return members
         }
 
-        /// Detects properties accessed by a method
-        private func findAccessedProperties(
-            methodUSR: String,
-            properties: [SymbolOccurrence]
-        ) async throws -> Set<String> {
-            var accessedProperties: Set<String> = []
+        /// Accessors written in source (`get`, `set`, `willSet`, `didSet`), keyed
+        /// to the property they belong to. The accessors the compiler or a
+        /// macro adds to a stored property are left out: they reference
+        /// nothing a method could share.
+        private func findWrittenAccessors(of properties: Set<String>) -> [String: String] {
+            var accessorOwners: [String: String] = [:]
 
             for property in properties {
-                // Search for references to property
-                let hasReference = try await withCheckedThrowingContinuation {
-                    (continuation: CheckedContinuation<Bool, Error>) in
-                    var found = false
-
-                    indexStoreDB.forEachSymbolOccurrence(
-                        byUSR: property.symbol.usr,
-                        roles: .reference
-                    ) { occurrence in
-                        // Check if reference is within the method
-                        if occurrence.relations.contains(where: {
-                            $0.symbol.usr == methodUSR && $0.roles.contains(.containedBy)
-                        }) {
-                            found = true
-                            return false  // Stop search
-                        }
-                        return true  // Continue search
+                indexStoreDB.forEachRelatedSymbolOccurrence(byUSR: property, roles: .accessorOf) {
+                    occurrence in
+                    if occurrence.roles.contains(.definition) && !occurrence.isImplicit {
+                        accessorOwners[occurrence.symbol.usr] = property
                     }
-
-                    continuation.resume(returning: found)
-                }
-
-                if hasReference {
-                    accessedProperties.insert(property.symbol.name)
+                    return true  // Continue search
                 }
             }
 
-            return accessedProperties
+            return accessorOwners
         }
 
-        /// Detects other methods called by a method
-        private func findCalledMethods(
-            methodUSR: String,
-            allMethods: [SymbolOccurrence]
-        ) async throws -> Set<String> {
-            var calledMethods: Set<String> = []
+        /// The members of `nodes` whose body holds an occurrence of `usr` with `roles`.
+        private func findContainers(
+            of usr: String,
+            roles: SymbolRole,
+            among nodes: Set<String>
+        ) -> Set<String> {
+            var containers: Set<String> = []
 
-            for targetMethod in allMethods {
-                if targetMethod.symbol.usr == methodUSR { continue }
-
-                // Search for method calls
-                let isCalled = try await withCheckedThrowingContinuation {
-                    (continuation: CheckedContinuation<Bool, Error>) in
-                    var found = false
-
-                    indexStoreDB.forEachSymbolOccurrence(
-                        byUSR: targetMethod.symbol.usr,
-                        roles: .call
-                    ) { occurrence in
-                        // Check if caller is the target method
-                        if occurrence.relations.contains(where: {
-                            $0.symbol.usr == methodUSR && $0.roles.contains(.containedBy)
-                        }) {
-                            found = true
-                            return false  // Stop search
-                        }
-                        return true  // Continue search
-                    }
-
-                    continuation.resume(returning: found)
+            indexStoreDB.forEachSymbolOccurrence(byUSR: usr, roles: roles) { occurrence in
+                for relation in occurrence.relations
+                where relation.roles.contains(.containedBy) && nodes.contains(relation.symbol.usr) {
+                    containers.insert(relation.symbol.usr)
                 }
-
-                if isCalled {
-                    calledMethods.insert(targetMethod.symbol.usr)
-                }
+                return true  // Continue search
             }
 
-            return calledMethods
+            return containers
         }
 
         // MARK: - Connected Components Calculation
