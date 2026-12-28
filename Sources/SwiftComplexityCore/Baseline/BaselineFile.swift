@@ -35,7 +35,7 @@ public struct BaselineFile: Sendable, Equatable {
     }
 
     /// Version of the tool that wrote the report. `nil` for reports written
-    /// before the key existed (1.8.0 and earlier).
+    /// before the key existed (1.7.0 and earlier).
     public let toolVersion: String?
 
     public let files: [File]

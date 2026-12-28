@@ -1,5 +1,5 @@
 {
-  "originHash" : "79e19fb8c20ec3ef32247b520a243130404443f8e7620d5f6ee1a144136ce066",
+  "originHash" : "e89ce941a013e0366dd235963616d4dec3b36b69546a40b786f1329d24ebf3e9",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -8,15 +8,6 @@
       "state" : {
         "revision" : "a3a85a85214caf642abaa96ae664e4c772a59f6e",
         "version" : "1.4.1"
-      }
-    },
-    {
-      "identity" : "indexstore-db",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/indexstore-db",
-      "state" : {
-        "branch" : "main",
-        "revision" : "9be9752864fa10d2a1eab9f2248adc900233fe9b"
       }
     },
     {
@@ -44,15 +35,6 @@
       "state" : {
         "revision" : "6675bc0ff86e61436e615df6fc5174e043e57924",
         "version" : "1.4.1"
-      }
-    },
-    {
-      "identity" : "swift-lmdb",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-lmdb.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "1ad9a2d80b6fcde498c2242f509bd1be7d667ff8"
       }
     },
     {

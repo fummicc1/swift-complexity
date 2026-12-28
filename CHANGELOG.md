@@ -36,6 +36,12 @@ the section for the version being released into the GitHub release as
   linked and LCOM4 came out too low. LCOM4 can go up for types with such
   overloads.
 
+### Bug fixes
+
+- The `--baseline` warning for a report without `toolVersion` now names
+  `1.7.0 or earlier`. It said `1.8.0 or earlier`, but 1.8.0 already writes
+  `toolVersion`.
+
 ## 1.8.0
 
 ### Behavior changes
