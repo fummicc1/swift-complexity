@@ -204,8 +204,8 @@ from the running version, a warning is printed and the comparison continues:
 Warning: baseline was created by swift-complexity 1.9.0 (this is 1.10.0). Values can differ for unchanged code; recreate the baseline if unexpected violations appear.
 ```
 
-Reports from 1.8.0 and earlier have no `toolVersion` and can still be used as
-a baseline; the warning then names `1.8.0 or earlier`. Counting rules change
+Reports from 1.7.0 and earlier have no `toolVersion` and can still be used as
+a baseline; the warning then names `1.7.0 or earlier`. Counting rules change
 in some releases (the changelog lists them under "Behavior changes"), which
 can make unchanged functions look new or worsened. Recreate the baseline with
 the new version in that case.

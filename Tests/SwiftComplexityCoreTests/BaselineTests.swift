@@ -711,7 +711,7 @@ struct BaselineSummaryTests {
     @Test("Version warning for a baseline without a version")
     func missingVersion() throws {
         let warning = try #require(mixedComparison().versionWarning(currentVersion: "1.9.0"))
-        #expect(warning.contains("swift-complexity 1.8.0 or earlier (this is 1.9.0)"))
+        #expect(warning.contains("swift-complexity 1.7.0 or earlier (this is 1.9.0)"))
     }
 
     @Test("Unmatched files warning only when both sides have files and none match")

@@ -101,7 +101,7 @@ extension BaselineComparison {
     /// counting rules may differ. `nil` when the versions are the same.
     public func versionWarning(currentVersion: String) -> String? {
         guard baselineToolVersion != currentVersion else { return nil }
-        let baselineVersion = baselineToolVersion ?? "1.8.0 or earlier"
+        let baselineVersion = baselineToolVersion ?? "1.7.0 or earlier"
         return "Warning: baseline was created by swift-complexity \(baselineVersion) "
             + "(this is \(currentVersion)). Values can differ for unchanged code; "
             + "recreate the baseline if unexpected violations appear."
