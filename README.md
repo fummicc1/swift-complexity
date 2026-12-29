@@ -50,37 +50,50 @@ swift build -c release
 
 Pre-built binaries are also available from [GitHub Releases](https://github.com/fummicc1/swift-complexity/releases) as Swift Artifact Bundles, or via `nest install fummicc1/swift-complexity`.
 
+The examples below use `swift-complexity`, the name of the binary Homebrew
+installs. A release tarball or a source build names it `SwiftComplexityCLI`;
+inside a clone of this repository, `swift run SwiftComplexityCLI` runs it too.
+
 ### Basic Usage
 
 ```bash
 # Analyze a single file
-swift run SwiftComplexityCLI path/to/file.swift
+swift-complexity path/to/file.swift
 
 # Analyze a directory with threshold enforcement
-swift run SwiftComplexityCLI Sources --threshold 10
+swift-complexity Sources --threshold 10
 
 # JSON output for tooling integration
-swift run SwiftComplexityCLI Sources --format json --recursive
+swift-complexity Sources --format json --recursive
 
 # List the lines behind each value (text, json and xml formats)
-swift run SwiftComplexityCLI Sources --threshold 10 --explain
+swift-complexity Sources --threshold 10 --explain
 
 # Fail only on violations that are new or worse than an earlier report
-swift run SwiftComplexityCLI Sources --recursive --format json > baseline.json
-swift run SwiftComplexityCLI Sources --recursive --threshold 10 --baseline baseline.json
+swift-complexity Sources --recursive --format json > baseline.json
+swift-complexity Sources --recursive --threshold 10 --baseline baseline.json
 
 # Xcode diagnostics format (for IDE integration)
-swift run SwiftComplexityCLI Sources --format xcode --threshold 15
+swift-complexity Sources --format xcode --threshold 15
 
 # SARIF format (for GitHub Code Scanning)
-swift run SwiftComplexityCLI Sources --format sarif --threshold 10 --recursive > swift-complexity.sarif
+swift-complexity Sources --format sarif --threshold 10 --recursive > swift-complexity.sarif
 
 # LCOM4 class cohesion analysis (requires swift build first)
 swift build  # Generate index
-swift run SwiftComplexityCLI Sources --lcom4 --index-store-path .build/debug/index/store
+swift-complexity Sources --lcom4 --index-store-path .build/debug/index/store
 
 # Type coupling analysis: fan-in / fan-out / instability (requires swift build first)
-swift run SwiftComplexityCLI Sources --coupling --index-store-path .build/debug/index/store --recursive
+swift-complexity Sources --coupling --index-store-path .build/debug/index/store --recursive
+
+# Analyze with verbose output
+swift-complexity Sources --verbose --recursive
+
+# Exclude files whose path matches a regular expression
+swift-complexity Sources --recursive --exclude 'Tests?\.swift$'
+
+# Report and gate on cognitive complexity only (cyclomatic never counts against the threshold)
+swift-complexity Sources --cognitive-only --threshold 5
 ```
 
 ## CLI Integration
@@ -91,7 +104,7 @@ hook can fail on it.
 
 ```bash
 # Fail if any function has a complexity of 15 or more
-swift run SwiftComplexityCLI Sources --threshold 15 --recursive
+swift-complexity Sources --threshold 15 --recursive
 # Exit code 0: every function is below the threshold
 # Exit code 1: at least one function reached the threshold
 ```
@@ -153,10 +166,10 @@ rules the **strictest (lowest)** wins (e.g. `ToiletRepository` matches `Toilet`=
 
 ```bash
 # Auto-discovers .swift-complexity.yml
-swift run SwiftComplexityCLI Sources --recursive
+swift-complexity Sources --recursive
 
 # Explicit config path
-swift run SwiftComplexityCLI Sources --recursive --config config/complexity.yml
+swift-complexity Sources --recursive --config config/complexity.yml
 ```
 
 ### Inline Suppression
@@ -241,23 +254,6 @@ Unified package with multiple components:
 - **Scope**: Intentionally limited to what can be computed from source text alone — cyclomatic and cognitive complexity, `// swift-complexity:disable` suppression, and every CLI output format via the API. It exists to check analysis results quickly, not to replace the CLI.
 - **Not available on the web**: LCOM4 and type coupling (they read the index store that only `swift build` of a whole project produces), `.swift-complexity.yml` per-type thresholds, and the Xcode plugin / CI integrations. See [debug-website/README.md](debug-website/README.md#-scope) for details.
 
-## Usage Examples
-
-```bash
-# Analyze with verbose output
-swift run SwiftComplexityCLI Sources --verbose --recursive
-
-# Exclude files whose path matches a regular expression
-swift run SwiftComplexityCLI Sources --recursive --exclude 'Tests?\.swift$'
-
-# Report and gate on cognitive complexity only (cyclomatic never counts against the threshold)
-swift run SwiftComplexityCLI Sources --cognitive-only --threshold 5
-
-# Analyze class cohesion with LCOM4
-swift build  # Generate index first
-swift run SwiftComplexityCLI Sources --lcom4 --index-store-path .build/debug/index/store --format json
-```
-
 ## MCP Server
 
 The MCP (Model Context Protocol) server exposes complexity analysis as tools for LLM agents like Claude Code.
@@ -284,19 +280,8 @@ mint install fummicc1/swift-complexity
 
 ### Configuration
 
-**Claude Code (`settings.json`):**
-
-```json
-{
-  "mcpServers": {
-    "swift-complexity": {
-      "command": "SwiftComplexityMCP"
-    }
-  }
-}
-```
-
-**Claude Desktop (`claude_desktop_config.json`):**
+Claude Code (`settings.json`) and Claude Desktop
+(`claude_desktop_config.json`) take the same entry:
 
 ```json
 {
@@ -429,19 +414,10 @@ The values are illustrative. The cohesion table appears with `--lcom4`.
 
 ### SARIF Output (GitHub Code Scanning)
 
-Generate a SARIF report and upload it to GitHub Code Scanning to get complexity
-violations as inline pull request annotations:
-
-```yaml
-- name: Analyze complexity
-  run: swift-complexity Sources --format sarif --threshold 10 --recursive > swift-complexity.sarif
-
-- name: Upload SARIF
-  uses: github/codeql-action/upload-sarif@v3
-  if: always()
-  with:
-    sarif_file: swift-complexity.sarif
-```
+Upload a SARIF report to GitHub Code Scanning to get complexity violations as
+inline pull request annotations. The [GitHub Action](#github-action) does both
+steps; the [CI Integration guide](docs/user-guide/ci-integration.md#without-the-action-plain-cli)
+shows the same with the plain CLI.
 
 Violations are reported per metric. `cyclomatic_complexity` and
 `cognitive_complexity` are a `warning` at the threshold or above and an `error`
