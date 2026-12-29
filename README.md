@@ -88,6 +88,9 @@ swift-complexity Sources --recursive --lcom4 --coupling \
   --index-store-path .build/debug/index/store
 ```
 
+With Swift 6.4 or later, `swift build` writes the index store to `.build/out`;
+pass that path instead.
+
 The [Usage Guide](docs/user-guide/usage.md) lists every option.
 
 ## Integrations
@@ -286,7 +289,8 @@ The package has four products:
 - Swift 6.2+
 - macOS 14+ or Linux for the CLI; the library also supports iOS 16+
 - For LCOM4 and coupling: a project that builds with `swift build`, and its
-  index store (`.build/debug/index/store`). On macOS the Xcode toolchain is
+  index store (`.build/out` with Swift 6.4 or later, `.build/debug/index/store`
+  before that). On macOS the Xcode toolchain is
   auto-detected; on Linux pass `--toolchain-path`. A source build needs
   `--traits IndexStore`; see the
   [Installation Guide](docs/user-guide/installation.md#build-from-source)

@@ -15,6 +15,9 @@ swift build
 swift-complexity Sources --lcom4 --index-store-path .build/debug/index/store
 ```
 
+With Swift 6.4 or later, pass `.build/out` instead: see
+[Index store location](usage.md#index-store-location).
+
 On Linux, `--toolchain-path` is also required. The binary must carry the
 `IndexStore` trait: Homebrew, GitHub Releases, and the GitHub Action ship it;
 a source build needs `swift build --traits IndexStore`

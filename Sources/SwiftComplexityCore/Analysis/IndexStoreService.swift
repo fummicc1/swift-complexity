@@ -4,6 +4,25 @@ import Foundation
     import IndexStoreDB
 #endif
 
+// MARK: - Guidance
+
+/// Wording shared by every message that tells the user which index store to
+/// pass, so the CLI and the MCP server cannot drift apart.
+public enum IndexStoreGuidance {
+    /// SwiftPM's default build system changed in Swift 6.4 and writes the
+    /// store to a different directory than the build system before it.
+    public static let locations =
+        ".build/out with Swift 6.4 or later, .build/debug/index/store with earlier versions"
+
+    public static func emptyStoreWarning(path: String) -> String {
+        """
+        Warning: the index store at '\(path)' holds no index data. LCOM4 sees \
+        each type's own file only, and coupling has nothing to count.
+        Run 'swift build' and pass the store it wrote: \(locations).
+        """
+    }
+}
+
 // MARK: - Errors
 
 /// Errors raised while opening an index store, shared by every index-backed
@@ -25,7 +44,7 @@ enum IndexStoreError: LocalizedError {
         case .indexStoreNotFound(let indexStorePath):
             return """
                 Index store not found at '\(indexStorePath)'.
-                Run 'swift build' first to generate the index.
+                Run 'swift build' and pass the store it wrote: \(IndexStoreGuidance.locations).
                 """
         case .libIndexStoreNotFound(let searchedPath):
             return "libIndexStore not found at: \(searchedPath)"
@@ -55,6 +74,17 @@ enum IndexStoreError: LocalizedError {
     struct SharedIndexStore: @unchecked Sendable {
         let database: IndexStoreDB
         let storePath: URL
+
+        /// Whether the store holds no symbol at all, as a directory that no
+        /// build has written to does. Such a store opens without an error.
+        var isEmpty: Bool {
+            var hasSymbol = false
+            database.forEachSymbolName { _ in
+                hasSymbol = true
+                return false
+            }
+            return !hasSymbol
+        }
     }
 
     // MARK: - Opening

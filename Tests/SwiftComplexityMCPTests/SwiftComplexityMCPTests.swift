@@ -203,6 +203,36 @@ struct AnalyzeComplexityHandlerValidationTests {
         #expect(text?.contains("index_store_path") == true)
     }
 
+    // macOS-only: Linux needs toolchain_path.
+    #if IndexStore && os(macOS)
+        @Test("LCOM4 with an empty index store returns the result and a warning")
+        func lcom4WithEmptyIndexStore() async throws {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("swift-complexity-mcp-tests-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let source = directory.appendingPathComponent("Sample.swift")
+            try "struct Sample { var value = 0 }".write(
+                to: source, atomically: true, encoding: .utf8)
+
+            let result = await AnalyzeComplexityHandler.handle([
+                "paths": .array([.string(source.path)]),
+                "lcom4": .bool(true),
+                "index_store_path": .string(directory.path),
+            ])
+            #expect(result.isError == false)
+
+            let texts = result.content.compactMap { item -> String? in
+                if case .text(let text, _, _) = item { return text }
+                return nil
+            }
+            try #require(texts.count == 2)
+            #expect(texts[0].contains("Sample"))
+            #expect(texts[1].hasPrefix("Warning: the index store at"))
+        }
+    #endif
+
     @Test("Invalid path returns error")
     func invalidPath() async {
         let args: [String: Value] = [
