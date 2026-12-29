@@ -88,13 +88,57 @@
             }
         }
 
-        /// Calculates the number of connected components
-        func componentCount() -> Int {
-            var roots = Set<String>()
-            for element in parent.keys {
-                roots.insert(find(element))
+    }
+
+    /// LCOM4 of a type with the groups it counts.
+    struct LCOMMeasurement {
+        let lcom4: Int
+        /// Largest first. Empty when the graph was not built: a type with
+        /// fewer than two methods, or with no property.
+        let groups: [CohesionGroup]
+
+        static func ungrouped(_ lcom4: Int) -> LCOMMeasurement {
+            LCOMMeasurement(lcom4: lcom4, groups: [])
+        }
+
+        /// The groups a report carries: none unless they were asked for and
+        /// there are at least two, since one group has nothing to split.
+        func reportedGroups(recorded: Bool) -> [CohesionGroup]? {
+            recorded && groups.count > 1 ? groups : nil
+        }
+
+        /// - Parameters:
+        ///   - methods: Display name of each method node.
+        ///   - properties: Display name of each property, with the node whose
+        ///     group it belongs to.
+        init(
+            unionFind: UnionFind, methods: [String: String],
+            properties: [(node: String, name: String)]
+        ) {
+            var members: [String: (methods: [String], properties: Set<String>)] = [:]
+            for (node, name) in methods {
+                members[unionFind.find(node), default: ([], [])].methods.append(name)
             }
-            return roots.count
+            for property in properties {
+                let root = unionFind.find(property.node)
+                // A property no method reaches belongs to no group.
+                guard members[root] != nil else { continue }
+                members[root]?.properties.insert(property.name)
+            }
+            let groups = members.values.map {
+                CohesionGroup(methods: $0.methods.sorted(), properties: $0.properties.sorted())
+            }
+            self.lcom4 = groups.count
+            self.groups = groups.sorted {
+                $0.methods.count != $1.methods.count
+                    ? $0.methods.count > $1.methods.count
+                    : $0.methods.lexicographicallyPrecedes($1.methods)
+            }
+        }
+
+        private init(lcom4: Int, groups: [CohesionGroup]) {
+            self.lcom4 = lcom4
+            self.groups = groups
         }
     }
 
@@ -140,9 +184,16 @@
         /// property. LCOM4 is the number of groups that hold a method.
         /// - Parameter filePath: File `detectedType` was parsed from; the type is looked up there.
         func calculate(for detectedType: DetectedNominal, in filePath: String) async throws -> Int {
+            try await measure(for: detectedType, in: filePath).lcom4
+        }
+
+        /// `calculate(for:in:)` with the groups behind the value.
+        func measure(
+            for detectedType: DetectedNominal, in filePath: String
+        ) async throws -> LCOMMeasurement {
             guard let classUSR = findUSR(of: detectedType, in: filePath) else {
                 // Fall back to basic syntax analysis if symbol not found
-                return calculateFromSyntax(for: detectedType)
+                return measureFromSyntax(for: detectedType)
             }
 
             // Members declared in an extension are children of the extension
@@ -161,9 +212,9 @@
             let properties = Set(
                 members.filter { $0.symbol.kind == .instanceProperty }.map(\.symbol.usr))
 
-            if methods.isEmpty { return 0 }
-            if methods.count == 1 { return properties.isEmpty ? 0 : 1 }
-            if properties.isEmpty { return 0 }
+            if methods.isEmpty { return .ungrouped(0) }
+            if methods.count == 1 { return .ungrouped(properties.isEmpty ? 0 : 1) }
+            if properties.isEmpty { return .ungrouped(0) }
 
             let accessorOwners = findWrittenAccessors(of: properties)
             let nodes = methods.union(properties).union(accessorOwners.keys)
@@ -187,7 +238,14 @@
 
             // Counting methods only: an accessor that touches no state
             // (`var title: String { "t" }`) is not a group of its own.
-            return Set(methods.map { unionFind.find($0) }).count
+            let names = Dictionary(
+                members.map { ($0.symbol.usr, $0.symbol.name) },
+                uniquingKeysWith: { first, _ in first })
+            return LCOMMeasurement(
+                unionFind: unionFind,
+                methods: Dictionary(
+                    uniqueKeysWithValues: methods.map { ($0, names[$0, default: $0]) }),
+                properties: properties.map { (node: $0, name: names[$0, default: $0]) })
         }
 
         /// Counts instance methods and initializers declared in the type's
@@ -307,12 +365,12 @@
 
         // MARK: - Connected Components Calculation
 
-        /// Calculates connected components using Union-Find
-        private func calculateConnectedComponents(
+        /// Connects the methods that share a property or call one another
+        private func connect(
             methods: [String],
             methodToProperties: [String: Set<String>],
             methodCalls: [(String, String)]
-        ) -> Int {
+        ) -> UnionFind {
             let uf = UnionFind(elements: methods)
 
             // Edge 1: Shared property access
@@ -330,18 +388,18 @@
                 uf.union(caller, callee)
             }
 
-            return uf.componentCount()
+            return uf
         }
 
         // MARK: - Syntax Fallback
 
         /// Basic syntax analysis when symbol not found in IndexStore-DB
-        private func calculateFromSyntax(for detectedType: DetectedNominal) -> Int {
+        private func measureFromSyntax(for detectedType: DetectedNominal) -> LCOMMeasurement {
             let (methods, properties) = extractMembersFromSyntax(detectedType.members)
 
-            if methods.isEmpty { return 0 }
-            if methods.count == 1 { return properties.isEmpty ? 0 : 1 }
-            if properties.isEmpty { return 0 }
+            if methods.isEmpty { return .ungrouped(0) }
+            if methods.count == 1 { return .ungrouped(properties.isEmpty ? 0 : 1) }
+            if properties.isEmpty { return .ungrouped(0) }
 
             let methodToProperties = extractPropertyAccessFromSyntax(
                 methods: methods,
@@ -350,11 +408,17 @@
 
             let methodCalls = extractMethodCallsFromSyntax(methods: methods)
 
-            return calculateConnectedComponents(
+            let unionFind = connect(
                 methods: methods.map(\.id),
                 methodToProperties: methodToProperties,
                 methodCalls: methodCalls
             )
+            return LCOMMeasurement(
+                unionFind: unionFind,
+                methods: Dictionary(uniqueKeysWithValues: methods.map { ($0.id, $0.displayName) }),
+                properties: methodToProperties.flatMap { method, properties in
+                    properties.map { (node: method, name: $0) }
+                })
         }
 
         private func extractMembersFromSyntax(
@@ -468,6 +532,11 @@
         /// Argument labels, `_` for an unlabeled parameter.
         let labels: [String]
         let body: CodeBlockSyntax?
+
+        /// The name the index gives the method, such as `save(id:)`.
+        var displayName: String {
+            baseName == "deinit" ? baseName : "\(baseName)(\(labels.map { "\($0):" }.joined()))"
+        }
     }
 
     /// Visitor for detecting property access

@@ -110,6 +110,22 @@ only cognitive entries have:
 cognitive points add up to `cognitiveComplexity`; the cyclomatic points add up
 to `cyclomaticComplexity` minus 1.
 
+With `--explain` and `--lcom4`, each entry of `classCohesions` whose `lcom4`
+is 2 or more carries a `groups` array, largest group first. The array has
+as many groups as the value of `lcom4`, and `methods` and `properties` are
+sorted by name:
+
+```json
+{
+  "name": "ReportService",
+  "lcom4": 2,
+  "groups": [
+    { "methods": ["export(to:)", "render()"], "properties": ["formatter", "template"] },
+    { "methods": ["load(id:)"], "properties": ["store"] }
+  ]
+}
+```
+
 `column` counts UTF-8 bytes from the start of the line, starting at 1, like
 the function's own `location`. On a line with non-ASCII characters before the
 construct, it is larger than the column an editor shows.
@@ -302,6 +318,24 @@ With `--explain`, each `<function>` also contains a `<contributions>` element:
 ```
 
 `&&` appears as `construct="&amp;&amp;"`.
+
+With `--explain` and `--lcom4`, each `<class>` whose LCOM4 is 2 or more also
+contains a `<groups>` element:
+
+```xml
+<groups>
+  <group>
+    <method>export(to:)</method>
+    <method>render()</method>
+    <property>formatter</property>
+    <property>template</property>
+  </group>
+  <group>
+    <method>load(id:)</method>
+    <property>store</property>
+  </group>
+</groups>
+```
 
 With `--baseline`, the report ends with a `<baseline-comparison>` element
 holding the same counts and entries as the JSON `baselineComparison`.

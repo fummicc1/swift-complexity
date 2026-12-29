@@ -112,7 +112,7 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                 var cohesions: [ClassCohesion] = []
 
                 for detectedType in nominalTypes {
-                    let lcom4Value = try await lcomCalculator.calculate(
+                    let measurement = try await lcomCalculator.measure(
                         for: detectedType,
                         in: filePath
                     )
@@ -141,12 +141,13 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                     let cohesion = ClassCohesion(
                         name: detectedType.name,
                         type: nominalType,
-                        lcom4: lcom4Value,
+                        lcom4: measurement.lcom4,
                         methodCount: methods,
                         propertyCount: properties,
                         location: detectedType.location,
                         suppressedMetrics: detectedType.suppressedMetrics.isEmpty
-                            ? nil : detectedType.suppressedMetrics
+                            ? nil : detectedType.suppressedMetrics,
+                        groups: measurement.reportedGroups(recorded: recordsContributions)
                     )
 
                     cohesions.append(cohesion)

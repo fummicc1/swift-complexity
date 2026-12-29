@@ -228,6 +228,10 @@ public class OutputFormatter {
         if let summary = result.cohesionSummary {
             output += formatCohesionSummary(summary: summary)
         }
+        let groupBlocks = classCohesions.compactMap(formatCohesionGroups)
+        if !groupBlocks.isEmpty {
+            output += "\nLCOM4 groups:\n" + groupBlocks.joined(separator: "\n")
+        }
         return output
     }
 
@@ -368,6 +372,18 @@ public class OutputFormatter {
 
         output += formatCohesionTableSeparator()
         return output
+    }
+
+    private func formatCohesionGroups(of cohesion: ClassCohesion) -> String? {
+        guard let groups = cohesion.groups else { return nil }
+        var lines = ["\(cohesion.name) (line \(cohesion.location.line))"]
+        for (index, group) in groups.enumerated() {
+            let uses =
+                group.properties.isEmpty
+                ? "" : ", using \(group.properties.joined(separator: ", "))"
+            lines.append("  \(index + 1). \(group.methods.joined(separator: ", "))\(uses)")
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     private func formatCohesionTableHeader() -> String {
@@ -537,6 +553,18 @@ public class OutputFormatter {
         xml += "      <method-count>\(cohesion.methodCount)</method-count>\n"
         xml += "      <property-count>\(cohesion.propertyCount)</property-count>\n"
         xml += "      <cohesion-level>\(cohesion.cohesionLevel.rawValue)</cohesion-level>\n"
+        if let groups = cohesion.groups {
+            xml += "      <groups>\n"
+            for group in groups {
+                xml += "        <group>\n"
+                xml += group.methods.map { "          <method>\(xmlEscape($0))</method>\n" }
+                    .joined()
+                xml += group.properties.map { "          <property>\(xmlEscape($0))</property>\n" }
+                    .joined()
+                xml += "        </group>\n"
+            }
+            xml += "      </groups>\n"
+        }
         xml += "    </class>\n"
         return xml
     }

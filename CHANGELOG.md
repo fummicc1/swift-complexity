@@ -19,6 +19,16 @@ the section for the version being released into the GitHub release as
   `--exclude '/Tests/'`. Patterns match the path the index recorded, which
   can be a resolved one such as `/private/tmp/…` for `/tmp/…`.
 
+### New features
+
+- `--explain` with `--lcom4` lists the groups behind each LCOM4 of 2 or more:
+  the methods of each group and the properties they use, largest group first.
+  Until now the report gave only the number, so finding where a type could be
+  split meant reading every method. JSON adds a `groups` array to the type,
+  XML a `<groups>` element, and the text format an `LCOM4 groups` section.
+  The MCP `analyze_complexity` tool returns the same groups with `explain`
+  and `lcom4`. Without `--explain` the output does not change.
+
 ## 1.9.0
 
 ### Behavior changes

@@ -128,7 +128,7 @@ public struct ComplexityCommand: AsyncParsableCommand {
     @Flag(
         name: .long,
         help:
-            "List the lines behind each complexity value (text, json and xml formats)"
+            "List the lines behind each complexity value and, with --lcom4, the method groups behind each LCOM4 of 2 or more (text, json and xml formats)"
     )
     public var explain: Bool = false
 

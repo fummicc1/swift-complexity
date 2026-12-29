@@ -194,6 +194,25 @@ of every function. Moving lines 8 to 12 of this example into a function of
 their own takes 7 points off the cognitive complexity of `processData`: the
 two cognitive entries in that range are worth 3 and 4.
 
+With `--lcom4`, `--explain` also lists the groups behind each LCOM4 of 2 or
+more. A group is a set of methods that share a property or call one another,
+and LCOM4 is the number of groups:
+
+```text
+LCOM4 groups:
+ReportService (line 4)
+  1. export(to:), render(), using formatter, template
+  2. load(id:), save(_:), using store
+  3. init()
+```
+
+Each group is a candidate for a type of its own: its methods can move
+together with the properties listed after `using`. A group with no property,
+like `init()` here, uses no state of the type that the analysis can see, so
+it is rarely a reason to split anything. A group of a single method is weak
+evidence too: other code may read or write its properties directly, so check
+those uses before moving the method.
+
 Reading the list:
 
 - `(nesting N)` is the part of the points that comes from the nesting level.
