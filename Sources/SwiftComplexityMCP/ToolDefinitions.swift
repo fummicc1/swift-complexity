@@ -63,7 +63,7 @@ enum ToolDefinitions {
                     "type": .string("boolean"),
                     "default": .bool(false),
                     "description": .string(
-                        "Add a 'contributions' list to each function: the line, construct and points behind its cyclomatic and cognitive values"
+                        "Add a 'contributions' list to each function: the line, construct and points behind its cyclomatic and cognitive values. With lcom4, also add 'groups' to each type whose LCOM4 is 2 or more: the methods of each group and the properties they use"
                     ),
                 ]),
                 "lcom4": .object([
