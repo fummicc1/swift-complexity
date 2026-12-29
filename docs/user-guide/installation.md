@@ -16,6 +16,9 @@ Each [GitHub release](https://github.com/fummicc1/swift-complexity/releases)
 has a tarball per platform and a Swift Artifact Bundle. The binary inside
 the tarballs is named `SwiftComplexityCLI`.
 
+The artifact bundle can also be installed with
+`nest install fummicc1/swift-complexity`.
+
 ## Build from Source
 
 Prerequisites:
@@ -35,8 +38,22 @@ The executable is written to `.build/release/SwiftComplexityCLI`.
 It is off by default so the package builds on platforms where its
 `indexstore-db` dependency cannot; a build without it still provides every
 syntax-based metric and prints a rebuild hint if an index-backed flag is used.
-On Linux the trait build needs extra include flags, shown in the
-[README](../../README.md#index-backed-metrics-lcom4-and-coupling-optional).
+
+### Linux
+
+On Linux the trait build needs extra include flags, and `--lcom4` and
+`--coupling` need `--toolchain-path` pointing at the Swift toolchain:
+
+```bash
+# Using Swiftly-installed toolchain
+TOOLCHAIN=~/.local/share/swiftly/toolchains/swift-6.2.2-RELEASE
+swift build --traits IndexStore \
+  -Xcxx -I${TOOLCHAIN}/usr/lib/swift \
+  -Xcxx -I${TOOLCHAIN}/usr/lib/swift/Block
+.build/debug/SwiftComplexityCLI Sources --lcom4 \
+  --index-store-path .build/debug/index/store \
+  --toolchain-path ${TOOLCHAIN}
+```
 
 ## Verification
 
