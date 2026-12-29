@@ -58,7 +58,7 @@ binaries have it) and the index store that `swift build` produces.
 
 ### Filtering Options
 
-- `--exclude <pattern>` - Skip files whose path matches a regular expression. The pattern is not a glob: `*Test*.swift` matches nothing, so write `Test.*\.swift$` instead. Repeat the option for several patterns
+- `--exclude <pattern>` - Skip files whose path matches a regular expression. The pattern is not a glob: `*Test*.swift` matches nothing, so write `Test.*\.swift$` instead. Repeat the option for several patterns. With `--index-store-path`, an extension in a matching file no longer counts toward the type's LCOM4 either, even when that file is not among the analyzed paths (e.g. `--exclude '/Tests/'` keeps extensions in test code out)
 
 ## Examples
 

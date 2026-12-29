@@ -17,15 +17,34 @@ import Testing
     /// Per-file `-c`: one index unit per file. `-typecheck`/`-wmo` write one
     /// unit, so IndexStoreDB would see only one file.
     func buildIndexStore(of sources: [URL], in directory: URL) throws -> URL {
+        try buildIndexStore(ofModules: [("LCOM4Fixture", sources)], in: directory)
+    }
+
+    /// Indexes modules in order into one `directory/store`; each can `@testable import` earlier ones.
+    func buildIndexStore(
+        ofModules modules: [(name: String, sources: [URL])], in directory: URL
+    ) throws -> URL {
         let store = directory.appendingPathComponent("store")
+        for module in modules {
+            try runSwiftc(
+                [
+                    "-c", "-module-name", module.name, "-enable-testing",
+                    "-emit-module", "-emit-module-path",
+                    directory.appendingPathComponent("\(module.name).swiftmodule").path,
+                    "-I", directory.path,
+                    "-index-store-path", store.path, "-index-ignore-system-modules",
+                ] + module.sources.map(\.path),
+                in: directory
+            )
+        }
+        return store
+    }
+
+    private func runSwiftc(_ arguments: [String], in directory: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
         process.currentDirectoryURL = directory
-        process.arguments =
-            [
-                "swiftc", "-c", "-module-name", "LCOM4Fixture",
-                "-index-store-path", store.path, "-index-ignore-system-modules",
-            ] + sources.map(\.path)
+        process.arguments = ["swiftc"] + arguments
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
@@ -34,7 +53,6 @@ import Testing
         let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
         try #require(process.terminationStatus == 0, "swiftc failed:\n\(log)")
-        return store
     }
 
     /// Indexes the named fixtures into a fresh temporary directory, removed afterwards.
