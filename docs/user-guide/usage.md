@@ -195,7 +195,7 @@ their own takes 7 points off the cognitive complexity of `processData`: the
 two cognitive entries in that range are worth 3 and 4.
 
 With `--lcom4`, `--explain` also lists the groups behind each LCOM4 of 2 or
-more. A group is a set of methods that share a property or call one another,
+more. A group is a set of methods that share a property or use one another,
 and LCOM4 is the number of groups:
 
 ```text

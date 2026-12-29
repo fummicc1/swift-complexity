@@ -179,8 +179,8 @@
         /// Calculates LCOM4 value for Nominal Type (class/struct/actor)
         ///
         /// Methods, instance properties and the accessors written on those
-        /// properties are nodes. A node is linked to each property its body
-        /// references and each method it calls, and an accessor to its
+        /// properties are nodes. A node is linked to each property and method
+        /// its body references, called or not, and an accessor to its
         /// property. LCOM4 is the number of groups that hold a method.
         /// - Parameter filePath: File `detectedType` was parsed from; the type is looked up there.
         func calculate(for detectedType: DetectedNominal, in filePath: String) async throws -> Int {
@@ -226,12 +226,12 @@
             // A property can be the container: the index puts a `lazy`
             // initializer's references in the property, not in an accessor.
             for property in properties {
-                for container in findContainers(of: property, roles: .reference, among: nodes) {
+                for container in findContainers(of: property, among: nodes) {
                     unionFind.union(container, property)
                 }
             }
             for method in methods {
-                for container in findContainers(of: method, roles: .call, among: nodes) {
+                for container in findContainers(of: method, among: nodes) {
                     unionFind.union(container, method)
                 }
             }
@@ -344,15 +344,14 @@
             return accessorOwners
         }
 
-        /// The members of `nodes` whose body holds an occurrence of `usr` with `roles`.
+        /// The members of `nodes` whose body references `usr`. A call is a reference too.
         private func findContainers(
             of usr: String,
-            roles: SymbolRole,
             among nodes: Set<String>
         ) -> Set<String> {
             var containers: Set<String> = []
 
-            indexStoreDB.forEachSymbolOccurrence(byUSR: usr, roles: roles) { occurrence in
+            indexStoreDB.forEachSymbolOccurrence(byUSR: usr, roles: .reference) { occurrence in
                 for relation in occurrence.relations
                 where relation.roles.contains(.containedBy) && nodes.contains(relation.symbol.usr) {
                     containers.insert(relation.symbol.usr)

@@ -37,7 +37,7 @@ the [web interface](https://swift-complexity.fummicc1.dev).
 | --- | --- | --- | --- |
 | [Cyclomatic complexity](docs/user-guide/complexity-metrics.md#cyclomatic-complexity) | function | The number of linearly independent paths through the code | Source files |
 | [Cognitive complexity](docs/user-guide/complexity-metrics.md#cognitive-complexity) | function | How difficult the code is for a person to understand; nesting weighs more | Source files |
-| [LCOM4](docs/user-guide/lcom4.md) | type | The number of groups of methods that share no state and do not call each other; 1 means the type is cohesive | The index store of a build |
+| [LCOM4](docs/user-guide/lcom4.md) | type | The number of groups of methods that share no state and do not use each other; 1 means the type is cohesive | The index store of a build |
 | [Coupling](docs/user-guide/coupling-metrics.md) | type | Fan-in, fan-out and instability over the project's reference graph, plus a hotspot ranking of complexity violations by fan-in | The index store of a build |
 
 ## Installation

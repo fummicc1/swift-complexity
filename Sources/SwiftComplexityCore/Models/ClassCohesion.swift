@@ -19,7 +19,7 @@ public enum CohesionLevel: String, Codable, Sendable {
 }
 
 /// One connected component of a type's method graph: methods that share state
-/// or call one another, and the properties they use. A type with an LCOM4 of
+/// or use one another, and the properties they use. A type with an LCOM4 of
 /// N has N groups, and each one is a candidate for a type of its own.
 public struct CohesionGroup: Codable, Hashable, Sendable {
     /// Methods and initializers of the group as the index names them, such as
