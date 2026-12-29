@@ -235,10 +235,8 @@
             var seen: Set<String> = []
 
             indexStoreDB.forEachSymbolOccurrence(byUSR: typeUSR, roles: .reference) { occurrence in
-                if exclusion.excludes(occurrence.location.path) {
-                    return true  // Continue search
-                }
                 for relation in occurrence.relations where relation.roles.contains(.extendedBy) {
+                    guard !exclusion.excludes(occurrence.location.path) else { break }
                     if seen.insert(relation.symbol.usr).inserted {
                         extensionUSRs.append(relation.symbol.usr)
                     }
