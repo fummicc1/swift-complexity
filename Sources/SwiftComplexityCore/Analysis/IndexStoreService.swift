@@ -60,6 +60,26 @@ enum IndexStoreError: LocalizedError {
     }
 }
 
+// MARK: - Layout
+
+/// The part of an index store's layout on disk that is read without
+/// libIndexStore.
+enum IndexStoreLayout {
+    /// Whether the store at `storePath` holds no unit file of
+    /// `formatVersion`. The compiler writes one file per compilation unit to
+    /// `<store>/v<formatVersion>/units`, and libIndexStore reads the
+    /// directory of its own format version only.
+    static func hasNoUnits(at storePath: URL, formatVersion: Int) -> Bool {
+        let units =
+            storePath
+            .appendingPathComponent("v\(formatVersion)")
+            .appendingPathComponent("units")
+        let entries = try? FileManager.default.contentsOfDirectory(
+            at: units, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        return entries?.isEmpty ?? true
+    }
+}
+
 #if IndexStore
 
     // MARK: - Shared store handle
@@ -75,15 +95,17 @@ enum IndexStoreError: LocalizedError {
         let database: IndexStoreDB
         let storePath: URL
 
-        /// Whether the store holds no symbol at all, as a directory that no
+        /// The store format the loaded libIndexStore reads.
+        let formatVersion: Int
+
+        /// Whether the store holds no index data, as a directory that no
         /// build has written to does. Such a store opens without an error.
+        ///
+        /// Read from the store, not from `database`: the database is reused
+        /// across runs and keeps the symbol names of units that have left
+        /// the store, so it would report an emptied store as populated.
         var isEmpty: Bool {
-            var hasSymbol = false
-            database.forEachSymbolName { _ in
-                hasSymbol = true
-                return false
-            }
-            return !hasSymbol
+            IndexStoreLayout.hasNoUnits(at: storePath, formatVersion: formatVersion)
         }
     }
 
@@ -102,6 +124,8 @@ enum IndexStoreError: LocalizedError {
             let libIndexStorePath = try findLibIndexStore(toolchainPath: toolchainPath)
 
             do {
+                let library = try IndexStoreLibrary(dylibPath: libIndexStorePath)
+
                 // The database path is keyed to the store path so repeated runs
                 // reuse the populated database per project without ever mixing
                 // different projects' indexes in one database.
@@ -113,10 +137,12 @@ enum IndexStoreError: LocalizedError {
                     storePath: indexStorePath.path,
                     databasePath: NSTemporaryDirectory()
                         + "swift-complexity-index-\(stableHash(of: indexStorePath.path)).db",
-                    library: IndexStoreLibrary(dylibPath: libIndexStorePath),
+                    library: library,
                     waitUntilDoneInitializing: true
                 )
-                return SharedIndexStore(database: database, storePath: indexStorePath)
+                return SharedIndexStore(
+                    database: database, storePath: indexStorePath,
+                    formatVersion: library.formatVersion)
             } catch {
                 throw IndexStoreError.initializationFailed(underlying: error)
             }
