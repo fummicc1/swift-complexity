@@ -2,9 +2,10 @@
 
 LCOM4 (Lack of Cohesion of Methods) counts the groups of methods in a type
 that have nothing to do with each other. Two methods belong to the same group
-when they use the same property or when one calls the other. A value of 1
-means every method is connected to the rest; a value of 2 or more means the
-type holds that many separate responsibilities and could be split along them.
+when they use the same property or when one calls the other or passes it as a
+value, as in `items.map(helper)`. An LCOM4 of 1 means every method is connected
+to the rest; an LCOM4 of 2 or more means the type holds that many separate
+responsibilities and could be split along them.
 
 ## Usage
 
@@ -38,9 +39,10 @@ a source build needs `swift build --traits IndexStore`
 
 ## How References Are Resolved
 
-Property accesses and method calls are resolved through IndexStoreDB, so both
-`self.property` and `property` are detected. A type that is missing from the
-index falls back to a syntax-only estimate, which reads method bodies only.
+Property accesses and method references are resolved through IndexStoreDB, so
+both `self.property` and `property` are detected. A type that is missing from
+the index falls back to a syntax-only estimate, which reads method bodies only
+and links a method only where it is called, not where it is passed as a value.
 
 ## Reporting
 
