@@ -6,6 +6,17 @@ the section for the version being released into the GitHub release as
 
 ## Unreleased
 
+### Behavior changes
+
+- LCOM4 now links a method that is passed as a value, such as
+  `items.map(helper)` or `items.map(self.helper)`, to the method that passes
+  it. Previously only calls were followed, so `helper` formed a group of its
+  own and LCOM4 came out too high, while `items.map { helper($0) }` was
+  linked. LCOM4 goes down or stays the same, and the `xcode` and `sarif`
+  formats stop flagging the types that drop below 3. This applies when the
+  type is found in the index; the syntax-only fallback still follows calls
+  only.
+
 ### Bug fixes
 
 - An index store with no index data now draws a warning on stderr, and the
