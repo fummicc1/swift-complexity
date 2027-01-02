@@ -139,10 +139,10 @@ import PackageDescription
 let package = Package(
     name: "YourProject",
     dependencies: [
-        // v1.9.0 — pin the release commit; a version requirement does not resolve (see below)
+        // v1.10.0 — pin the release commit; a version requirement does not resolve (see below)
         .package(
             url: "https://github.com/fummicc1/swift-complexity.git",
-            revision: "2a1d0d9f68039163ce7b6187b78200fcf3711e63"
+            revision: "b9db395dbaceddbffab4bba2c032c86bd2de8bfb"
         )
     ],
     targets: [
