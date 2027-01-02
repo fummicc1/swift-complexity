@@ -23,9 +23,15 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
         let sharedIndexStore: SharedIndexStore?
     #endif
 
+    /// Whether the index store passed to `init` opened but holds no index
+    /// data. LCOM4 then reads each type from its own file only, and coupling
+    /// has nothing to count, so callers should tell the user. False when no
+    /// store was passed.
+    public nonisolated let indexStoreIsEmpty: Bool
+
     /// Initialize the analyzer
     /// - Parameters:
-    ///   - indexStorePath: Optional IndexStore path for index-backed analysis (e.g., .build/debug/index/store). If nil, LCOM4 and coupling are disabled.
+    ///   - indexStorePath: Optional IndexStore path for index-backed analysis: `.build/out` after `swift build` with Swift 6.4 or later, `.build/debug/index/store` before that. If nil, LCOM4 and coupling are disabled.
     ///   - toolchainPath: Optional Swift toolchain path (e.g., ~/.local/share/swiftly/toolchains/swift-6.2).
     ///                    On macOS, if nil, Xcode toolchain is auto-detected. On Linux, this is required for index-backed analysis.
     ///   - lcom4Enabled: Whether LCOM4 cohesion is computed when an index
@@ -50,6 +56,7 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                 let store = try IndexStoreService.open(
                     indexStorePath: indexStorePath, toolchainPath: toolchainPath)
                 self.sharedIndexStore = store
+                self.indexStoreIsEmpty = store.isEmpty
                 self.lcomCalculator =
                     lcom4Enabled
                     ? SemanticLCOMCalculator(
@@ -65,6 +72,7 @@ public actor ComplexityAnalyzer: ComplexityAnalyzing {
                 self.sharedIndexStore = nil
                 self.lcomCalculator = nil
             #endif
+            self.indexStoreIsEmpty = false
             self.enableLCOM4 = false
         }
     }

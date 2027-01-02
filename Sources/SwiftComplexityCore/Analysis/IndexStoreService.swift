@@ -4,6 +4,25 @@ import Foundation
     import IndexStoreDB
 #endif
 
+// MARK: - Guidance
+
+/// Wording shared by every message that tells the user which index store to
+/// pass, so the CLI and the MCP server cannot drift apart.
+public enum IndexStoreGuidance {
+    /// SwiftPM's default build system changed in Swift 6.4 and writes the
+    /// store to a different directory than the build system before it.
+    public static let locations =
+        ".build/out with Swift 6.4 or later, .build/debug/index/store with earlier versions"
+
+    public static func emptyStoreWarning(path: String) -> String {
+        """
+        Warning: the index store at '\(path)' holds no index data. LCOM4 sees \
+        each type's own file only, and coupling has nothing to count.
+        Run 'swift build' and pass the store it wrote: \(locations).
+        """
+    }
+}
+
 // MARK: - Errors
 
 /// Errors raised while opening an index store, shared by every index-backed
@@ -25,7 +44,7 @@ enum IndexStoreError: LocalizedError {
         case .indexStoreNotFound(let indexStorePath):
             return """
                 Index store not found at '\(indexStorePath)'.
-                Run 'swift build' first to generate the index.
+                Run 'swift build' and pass the store it wrote: \(IndexStoreGuidance.locations).
                 """
         case .libIndexStoreNotFound(let searchedPath):
             return "libIndexStore not found at: \(searchedPath)"
@@ -38,6 +57,26 @@ enum IndexStoreError: LocalizedError {
         case .initializationFailed(let error):
             return "Failed to initialize IndexStoreDB: \(error.localizedDescription)"
         }
+    }
+}
+
+// MARK: - Layout
+
+/// The part of an index store's layout on disk that is read without
+/// libIndexStore.
+enum IndexStoreLayout {
+    /// Whether the store at `storePath` holds no unit file of
+    /// `formatVersion`. The compiler writes one file per compilation unit to
+    /// `<store>/v<formatVersion>/units`, and libIndexStore reads the
+    /// directory of its own format version only.
+    static func hasNoUnits(at storePath: URL, formatVersion: Int) -> Bool {
+        let units =
+            storePath
+            .appendingPathComponent("v\(formatVersion)")
+            .appendingPathComponent("units")
+        let entries = try? FileManager.default.contentsOfDirectory(
+            at: units, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        return entries?.isEmpty ?? true
     }
 }
 
@@ -55,6 +94,19 @@ enum IndexStoreError: LocalizedError {
     struct SharedIndexStore: @unchecked Sendable {
         let database: IndexStoreDB
         let storePath: URL
+
+        /// The store format the loaded libIndexStore reads.
+        let formatVersion: Int
+
+        /// Whether the store holds no index data, as a directory that no
+        /// build has written to does. Such a store opens without an error.
+        ///
+        /// Read from the store, not from `database`: the database is reused
+        /// across runs and keeps the symbol names of units that have left
+        /// the store, so it would report an emptied store as populated.
+        var isEmpty: Bool {
+            IndexStoreLayout.hasNoUnits(at: storePath, formatVersion: formatVersion)
+        }
     }
 
     // MARK: - Opening
@@ -72,6 +124,8 @@ enum IndexStoreError: LocalizedError {
             let libIndexStorePath = try findLibIndexStore(toolchainPath: toolchainPath)
 
             do {
+                let library = try IndexStoreLibrary(dylibPath: libIndexStorePath)
+
                 // The database path is keyed to the store path so repeated runs
                 // reuse the populated database per project without ever mixing
                 // different projects' indexes in one database.
@@ -83,10 +137,12 @@ enum IndexStoreError: LocalizedError {
                     storePath: indexStorePath.path,
                     databasePath: NSTemporaryDirectory()
                         + "swift-complexity-index-\(stableHash(of: indexStorePath.path)).db",
-                    library: IndexStoreLibrary(dylibPath: libIndexStorePath),
+                    library: library,
                     waitUntilDoneInitializing: true
                 )
-                return SharedIndexStore(database: database, storePath: indexStorePath)
+                return SharedIndexStore(
+                    database: database, storePath: indexStorePath,
+                    formatVersion: library.formatVersion)
             } catch {
                 throw IndexStoreError.initializationFailed(underlying: error)
             }

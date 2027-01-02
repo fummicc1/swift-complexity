@@ -53,8 +53,31 @@ binaries have it) and the index store that `swift build` produces.
 
 - `--lcom4` - Show LCOM4 class cohesion
 - `--coupling` - Show type coupling (fan-in, fan-out, instability). See [Type Coupling Metrics](coupling-metrics.md)
-- `--index-store-path <path>` - Index store to read, for example `.build/debug/index/store`. Required by `--lcom4` and `--coupling`
+- `--index-store-path <path>` - Index store to read. Required by `--lcom4` and `--coupling`. See [Index store location](#index-store-location) for the path
 - `--toolchain-path <path>` - Swift toolchain path. Required on Linux, optional on macOS
+
+#### Index store location
+
+`swift build` writes the index store to a directory that depends on the Swift
+version, because Swift 6.4 changed SwiftPM's default build system:
+
+| Swift | Index store |
+| --- | --- |
+| 6.4 or later | `.build/out` |
+| 6.3 or earlier | `.build/debug/index/store` |
+
+With `swift build --build-system native`, Swift 6.4 still writes to
+`.build/debug/index/store`.
+
+A path that does not exist stops the run with an error. A directory that
+exists but holds no index data does not stop it. The run prints a warning to
+stderr and continues without index data: LCOM4 reads each type from its own
+file, so it misses extensions in other files, and coupling has nothing to
+count.
+
+A store left behind by an earlier build is not empty, so it draws no warning
+and its results describe the code as it was then. After moving to Swift 6.4,
+check that the path you pass is the one in the table.
 
 ### Filtering Options
 

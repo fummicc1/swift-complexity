@@ -94,7 +94,8 @@ public struct ComplexityCommand: AsyncParsableCommand {
 
     @Option(
         name: .long,
-        help: "IndexStore path for index-backed analysis (e.g., .build/debug/index/store)",
+        help:
+            "IndexStore path for index-backed analysis, written by 'swift build': \(IndexStoreGuidance.locations)",
         completion: .directory
     )
     public var indexStorePath: String?
@@ -181,6 +182,7 @@ public struct ComplexityCommand: AsyncParsableCommand {
 
         do {
             let analyzer = try createAnalyzer()
+            warnIfIndexStoreIsEmpty(analyzer)
             let fileProcessor = FileProcessor(analyzer: analyzer)
 
             let processingOptions = ProcessingOptions(
@@ -332,9 +334,8 @@ public struct ComplexityCommand: AsyncParsableCommand {
         #else
             if indexStorePath == nil {
                 print("Error: \(flag) requires --index-store-path option.")
-                print(
-                    "Example: swift-complexity Sources \(flag) --index-store-path .build/debug/index/store"
-                )
+                print("Example: swift-complexity Sources \(flag) --index-store-path .build/out")
+                print("'swift build' writes the store to \(IndexStoreGuidance.locations).")
                 throw ExitCode.failure
             }
 
@@ -342,7 +343,7 @@ public struct ComplexityCommand: AsyncParsableCommand {
                 if toolchainPath == nil {
                     print("Error: \(flag) requires --toolchain-path option on Linux.")
                     print(
-                        "Example: swift-complexity Sources \(flag) --index-store-path .build/debug/index/store --toolchain-path ~/.local/share/swiftly/toolchains/swift-6.2"
+                        "Example: swift-complexity Sources \(flag) --index-store-path .build/out --toolchain-path ~/.local/share/swiftly/toolchains/swift-6.4"
                     )
                     throw ExitCode.failure
                 }
@@ -388,6 +389,14 @@ public struct ComplexityCommand: AsyncParsableCommand {
             recordsContributions: explain,
             excludePatterns: exclude
         )
+    }
+
+    /// An empty store opens without an error and every index-backed result
+    /// is then computed without index data, so the run would look normal.
+    private func warnIfIndexStoreIsEmpty(_ analyzer: ComplexityAnalyzer) {
+        guard analyzer.indexStoreIsEmpty, let indexStorePath else { return }
+        FileHandle.standardError.write(
+            Data((IndexStoreGuidance.emptyStoreWarning(path: indexStorePath) + "\n").utf8))
     }
 
     // MARK: - Private Methods

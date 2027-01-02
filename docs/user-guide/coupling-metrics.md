@@ -29,6 +29,9 @@ swift-complexity Sources --coupling \
   --index-store-path .build/debug/index/store --recursive
 ```
 
+With Swift 6.4 or later, pass `.build/out` instead: see
+[Index store location](usage.md#index-store-location).
+
 On Linux, `--toolchain-path` is also required (same as `--lcom4`). Both
 index-backed analyses share one index database, so combining
 `--lcom4 --coupling` costs only one database load.

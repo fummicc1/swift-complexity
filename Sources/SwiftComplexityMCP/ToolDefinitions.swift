@@ -1,4 +1,5 @@
 import MCP
+import SwiftComplexityCore
 
 /// Defines all MCP tools exposed by the swift-complexity server.
 enum ToolDefinitions {
@@ -74,7 +75,7 @@ enum ToolDefinitions {
                 "index_store_path": .object([
                     "type": .string("string"),
                     "description": .string(
-                        "IndexStore path for LCOM4 analysis (required when lcom4 is true; needs a release binary or a build with --traits IndexStore)"
+                        "IndexStore path for LCOM4 analysis (required when lcom4 is true; needs a release binary or a build with --traits IndexStore). 'swift build' writes it to \(IndexStoreGuidance.locations)"
                     ),
                 ]),
                 "toolchain_path": .object([

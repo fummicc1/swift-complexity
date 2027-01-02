@@ -92,7 +92,8 @@ already passes, or suppress the known functions with
   build of your package produces, and the action runs on bare runners
   without building anything. To use them in CI, run the plain CLI in a job
   that executes `swift build` first (see below), passing
-  `--index-store-path .build/debug/index/store`. The CLI itself must carry
+  `--index-store-path .build/debug/index/store`, or `.build/out` with Swift
+  6.4 or later. The CLI itself must carry
   the `IndexStore` trait: Homebrew and release binaries do; a from-source
   build needs `swift build --traits IndexStore`.
 - Per-type thresholds and inline suppression comments work in CI exactly as

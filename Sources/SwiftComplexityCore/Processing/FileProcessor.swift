@@ -49,7 +49,7 @@ public enum FileProcessorError: Error, LocalizedError {
         case .indexStoreRequired:
             return """
                 Coupling analysis requires an index store.
-                Pass --index-store-path (e.g. .build/debug/index/store) after running 'swift build'.
+                Run 'swift build' and pass --index-store-path: \(IndexStoreGuidance.locations).
                 """
         }
     }
@@ -77,7 +77,7 @@ public actor FileProcessor: FileProcessing {
 
     /// Initialize with IndexStore path for LCOM4 support
     /// - Parameters:
-    ///   - indexStorePath: Path to the IndexStore (e.g., .build/debug/index/store)
+    ///   - indexStorePath: Path to the IndexStore that `swift build` wrote (see `IndexStoreGuidance.locations`)
     ///   - toolchainPath: Optional Swift toolchain path. On Linux, this is required.
     public init(indexStorePath: URL, toolchainPath: URL? = nil) throws {
         self.analyzer = try ComplexityAnalyzer(

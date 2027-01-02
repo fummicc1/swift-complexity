@@ -163,18 +163,14 @@ import Testing
             func lcom4OutputMatchesGolden() async throws {
                 // The store only needs to exist: fixture types are not indexed, so
                 // LCOM4 resolves through the deterministic syntax fallback — exactly
-                // how the golden was generated. `swift test` always builds first, so
-                // the debug index store is present in every supported flow.
-                let indexStore =
-                    repoRoot
-                    .appendingPathComponent(".build")
-                    .appendingPathComponent("debug")
-                    .appendingPathComponent("index")
-                    .appendingPathComponent("store")
-                try #require(
-                    FileManager.default.fileExists(atPath: indexStore.path),
-                    "debug index store missing — run via `swift test` (not a bare Xcode test action)"
-                )
+                // how the golden was generated. An empty directory of the test's
+                // own, because where SwiftPM writes its store depends on the build
+                // system and Xcode's test action writes none under `.build`.
+                let indexStore = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("swift-complexity-golden-\(UUID().uuidString)")
+                try FileManager.default.createDirectory(
+                    at: indexStore, withIntermediateDirectories: true)
+                defer { try? FileManager.default.removeItem(at: indexStore) }
 
                 let analyzer = try ComplexityAnalyzer(indexStorePath: indexStore)
                 let processor = FileProcessor(analyzer: analyzer)

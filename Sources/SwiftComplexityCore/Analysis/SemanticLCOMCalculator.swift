@@ -160,7 +160,7 @@
 
         /// Initialize with explicit IndexStore path
         /// - Parameters:
-        ///   - indexStorePath: Direct path to the IndexStore (e.g., .build/debug/index/store)
+        ///   - indexStorePath: Direct path to the IndexStore that `swift build` wrote (see `IndexStoreGuidance.locations`)
         ///   - toolchainPath: Optional Swift toolchain path (e.g., /path/to/toolchain/usr).
         ///                    On macOS, if nil, Xcode toolchain is auto-detected.
         ///                    On Linux, this is required.

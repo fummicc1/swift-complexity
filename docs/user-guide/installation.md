@@ -55,6 +55,9 @@ swift build --traits IndexStore \
   --toolchain-path ${TOOLCHAIN}
 ```
 
+With Swift 6.4 or later, pass `--index-store-path .build/out`: see
+[Index store location](usage.md#index-store-location).
+
 ## Verification
 
 ```bash

@@ -118,8 +118,14 @@ enum AnalyzeComplexityHandler {
             let formatter = OutputFormatter()
             let output = formatter.format(results: results, format: format, options: outputOptions)
 
-            return .init(
-                content: [.text(text: output, annotations: nil, _meta: nil)], isError: false)
+            var content: [Tool.Content] = [.text(text: output, annotations: nil, _meta: nil)]
+            if analyzer.indexStoreIsEmpty, let indexStorePath {
+                content.append(
+                    .text(
+                        text: IndexStoreGuidance.emptyStoreWarning(path: indexStorePath),
+                        annotations: nil, _meta: nil))
+            }
+            return .init(content: content, isError: false)
 
         } catch {
             return .init(

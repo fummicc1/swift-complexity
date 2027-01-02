@@ -17,6 +17,19 @@ the section for the version being released into the GitHub release as
   type is found in the index; the syntax-only fallback still follows calls
   only.
 
+### Bug fixes
+
+- An index store with no index data now draws a warning on stderr, and the
+  MCP `analyze_complexity` tool returns the same warning as a second text
+  item. Such a store opened without an error: LCOM4 then saw each type's own
+  file only and missed extensions in other files, coupling had nothing to
+  count, and the run still exited 0.
+- Messages and documentation name both places `swift build` writes the index
+  store to. Swift 6.4 changed SwiftPM's default build system, which writes it
+  to `.build/out`; `.build/debug/index/store` is where Swift 6.3 and earlier
+  write it. The `--index-store-path` help, the error for a missing store and
+  the error for a missing `--index-store-path` used to name only the old path.
+
 ## 1.10.0
 
 ### Behavior changes
